@@ -1,0 +1,67 @@
+//@version=6
+
+// =============================================================================
+// Bollinger Bands (Custom)
+// -----------------------------------------------------------------------------
+// Standard Bollinger Bands (basis moving average +/- a standard-deviation
+// multiple) with a selectable moving-average type and optional %B /
+// Bandwidth values available in the data window for use in confluence logic.
+// =============================================================================
+
+indicator(title = "Bollinger Bands (Custom)", shorttitle = "BB Custom", overlay = true)
+
+// ---------------------------------------------------------------------------
+// Inputs
+// ---------------------------------------------------------------------------
+grpBB    = "Bollinger Bands Settings"
+length   = input.int(20, "Length", minval = 1, group = grpBB)
+srcInput = input.source(close, "Source", group = grpBB)
+maType   = input.string("SMA", "Basis MA Type", options = ["SMA", "EMA", "WMA", "VWMA"], group = grpBB)
+mult     = input.float(2.0, "StdDev Multiplier", minval = 0.001, step = 0.1, group = grpBB)
+
+grpDisplay = "Display"
+basisColor = input.color(color.new(color.orange, 0), "Basis", group = grpDisplay)
+upperColor = input.color(color.new(color.teal, 0), "Upper/Lower", group = grpDisplay)
+fillColor  = input.color(color.new(color.teal, 90), "Fill", group = grpDisplay)
+
+// ---------------------------------------------------------------------------
+// Selectable basis moving average
+// ---------------------------------------------------------------------------
+ma(source, len, type) =>
+    switch type
+        "SMA"  => ta.sma(source, len)
+        "EMA"  => ta.ema(source, len)
+        "WMA"  => ta.wma(source, len)
+        "VWMA" => ta.vwma(source, len)
+        => ta.sma(source, len)
+
+basis = ma(srcInput, length, maType)
+dev   = mult * ta.stdev(srcInput, length)
+upper = basis + dev
+lower = basis - dev
+
+// ---------------------------------------------------------------------------
+// Plots
+// ---------------------------------------------------------------------------
+plot(basis, "Basis", color = basisColor)
+p1 = plot(upper, "Upper", color = upperColor)
+p2 = plot(lower, "Lower", color = upperColor)
+fill(p1, p2, color = fillColor, title = "Background")
+
+// ---------------------------------------------------------------------------
+// Derived values (visible in the Data Window / usable by other scripts
+// via a bridging indicator such as request.security in a follow-on script)
+// ---------------------------------------------------------------------------
+bandwidth = (upper - lower) / basis * 100
+percentB  = (upper - lower) != 0 ? (srcInput - lower) / (upper - lower) : 0.5
+
+plotchar(bandwidth, "Bandwidth %", "", location.top, size = size.tiny, display = display.data_window)
+plotchar(percentB, "%B", "", location.top, size = size.tiny, display = display.data_window)
+
+// ---------------------------------------------------------------------------
+// Alerts
+// ---------------------------------------------------------------------------
+alertcondition(ta.cross(srcInput, upper), title = "Price Crossed Upper Band", message = "Price crossed above the upper Bollinger Band")
+alertcondition(ta.cross(srcInput, lower), title = "Price Crossed Lower Band", message = "Price crossed below the lower Bollinger Band")
+alertcondition(ta.crossover(srcInput, basis), title = "Price Crossed Above Basis", message = "Price crossed above the Bollinger basis (middle) line")
+alertcondition(ta.crossunder(srcInput, basis), title = "Price Crossed Below Basis", message = "Price crossed below the Bollinger basis (middle) line")

@@ -1,0 +1,59 @@
+//@version=6
+
+// =============================================================================
+// Z-Score Oscillator
+// -----------------------------------------------------------------------------
+// Measures how many standard deviations price (or returns) is away from its
+// own rolling mean. Plotted as a separate-pane oscillator with warning and
+// extreme threshold levels, intended to flag statistically stretched moves
+// that are candidates for mean-reversion when confirmed by the other scripts
+// in this suite.
+// =============================================================================
+
+indicator(title = "Z-Score Oscillator", shorttitle = "Z-Score", overlay = false)
+
+// ---------------------------------------------------------------------------
+// Inputs
+// ---------------------------------------------------------------------------
+grpZ     = "Z-Score Settings"
+srcMode  = input.string("Price", "Calculate Z-Score Of", options = ["Price", "Returns"], group = grpZ)
+srcInput = input.source(close, "Source", group = grpZ)
+length   = input.int(20, "Lookback Length", minval = 2, group = grpZ)
+
+grpLevels    = "Levels"
+upperExtreme = input.float(2.0, "Upper Extreme Level", group = grpLevels)
+lowerExtreme = input.float(-2.0, "Lower Extreme Level", group = grpLevels)
+upperWarn    = input.float(1.0, "Upper Warning Level", group = grpLevels)
+lowerWarn    = input.float(-1.0, "Lower Warning Level", group = grpLevels)
+
+// ---------------------------------------------------------------------------
+// Series to score: raw price, or percent returns
+// ---------------------------------------------------------------------------
+series = srcMode == "Returns" ? (ta.change(srcInput) / srcInput[1]) * 100 : srcInput
+
+meanValue  = ta.sma(series, length)
+stdevValue = ta.stdev(series, length)
+zScore     = stdevValue != 0 ? (series - meanValue) / stdevValue : 0.0
+
+// ---------------------------------------------------------------------------
+// Plot
+// ---------------------------------------------------------------------------
+zColor = zScore >= upperExtreme or zScore <= lowerExtreme ? color.red :
+         zScore >= upperWarn or zScore <= lowerWarn ? color.orange : color.gray
+
+plot(zScore, "Z-Score", color = zColor, linewidth = 2, style = plot.style_columns)
+
+hline(0, "Zero Line", color = color.new(color.gray, 50))
+hline(upperExtreme, "Upper Extreme", color = color.new(color.red, 50), linestyle = hline.style_dashed)
+hline(lowerExtreme, "Lower Extreme", color = color.new(color.red, 50), linestyle = hline.style_dashed)
+hline(upperWarn, "Upper Warning", color = color.new(color.orange, 70), linestyle = hline.style_dotted)
+hline(lowerWarn, "Lower Warning", color = color.new(color.orange, 70), linestyle = hline.style_dotted)
+
+bgcolor(zScore >= upperExtreme or zScore <= lowerExtreme ? color.new(color.red, 90) : na)
+
+// ---------------------------------------------------------------------------
+// Alerts
+// ---------------------------------------------------------------------------
+alertcondition(ta.crossover(zScore, upperExtreme), title = "Z-Score Crossed Above Upper Extreme", message = "Z-Score crossed above the upper extreme threshold - possible overbought reversal zone")
+alertcondition(ta.crossunder(zScore, lowerExtreme), title = "Z-Score Crossed Below Lower Extreme", message = "Z-Score crossed below the lower extreme threshold - possible oversold reversal zone")
+alertcondition(ta.cross(zScore, 0), title = "Z-Score Crossed Zero", message = "Z-Score crossed the zero (mean) line")

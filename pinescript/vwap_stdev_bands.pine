@@ -1,0 +1,98 @@
+//@version=6
+
+// =============================================================================
+// VWAP with Standard Deviation Bands
+// -----------------------------------------------------------------------------
+// Volume-weighted average price anchored to Session/Week/Month/Quarter/Year,
+// plus up to three configurable standard-deviation bands calculated from the
+// same volume-weighted statistics (matches the methodology TradingView's own
+// built-in VWAP indicator uses for its bands).
+// =============================================================================
+
+indicator(title = "VWAP with Standard Deviation Bands", shorttitle = "VWAP+StdDev", overlay = true)
+
+// ---------------------------------------------------------------------------
+// Inputs
+// ---------------------------------------------------------------------------
+grpVwap  = "VWAP Settings"
+anchor   = input.string("Session", "Anchor Period", options = ["Session", "Week", "Month", "Quarter", "Year"], group = grpVwap)
+srcInput = input.source(hlc3, "Source", group = grpVwap)
+offset   = input.int(0, "Plot Offset", minval = 0, group = grpVwap)
+
+grpBands  = "Bands Settings"
+showBand1 = input.bool(true, "Show Band 1", group = grpBands)
+mult1     = input.float(1.0, "Band 1 Multiplier", step = 0.1, group = grpBands)
+showBand2 = input.bool(true, "Show Band 2", group = grpBands)
+mult2     = input.float(2.0, "Band 2 Multiplier", step = 0.1, group = grpBands)
+showBand3 = input.bool(false, "Show Band 3", group = grpBands)
+mult3     = input.float(3.0, "Band 3 Multiplier", step = 0.1, group = grpBands)
+
+grpColor   = "Colors"
+vwapColor  = input.color(color.new(color.yellow, 0), "VWAP Line", group = grpColor)
+band1Color = input.color(color.new(color.teal, 0), "Band 1", group = grpColor)
+band2Color = input.color(color.new(color.orange, 0), "Band 2", group = grpColor)
+band3Color = input.color(color.new(color.red, 0), "Band 3", group = grpColor)
+
+// ---------------------------------------------------------------------------
+// Anchor detection — true on the first bar of each new period
+// ---------------------------------------------------------------------------
+isNewPeriod = switch anchor
+    "Session" => timeframe.change("D")
+    "Week"    => timeframe.change("W")
+    "Month"   => timeframe.change("M")
+    "Quarter" => timeframe.change("3M")
+    "Year"    => timeframe.change("12M")
+    => timeframe.change("D")
+
+if barstate.isfirst
+    isNewPeriod := true
+
+// ---------------------------------------------------------------------------
+// Cumulative volume-weighted sums, reset at the start of each anchor period
+// ---------------------------------------------------------------------------
+float srcVol  = srcInput * volume
+float srcVol2 = srcInput * srcInput * volume
+
+var float cumVol     = na
+var float cumSrcVol  = na
+var float cumSrcVol2 = na
+
+cumVol     := isNewPeriod ? volume  : cumVol[1] + volume
+cumSrcVol  := isNewPeriod ? srcVol  : cumSrcVol[1] + srcVol
+cumSrcVol2 := isNewPeriod ? srcVol2 : cumSrcVol2[1] + srcVol2
+
+float vwapValue  = cumSrcVol / cumVol
+float variance   = math.max((cumSrcVol2 / cumVol) - (vwapValue * vwapValue), 0)
+float stdevValue = math.sqrt(variance)
+
+// ---------------------------------------------------------------------------
+// Bands
+// ---------------------------------------------------------------------------
+upper1 = vwapValue + stdevValue * mult1
+lower1 = vwapValue - stdevValue * mult1
+upper2 = vwapValue + stdevValue * mult2
+lower2 = vwapValue - stdevValue * mult2
+upper3 = vwapValue + stdevValue * mult3
+lower3 = vwapValue - stdevValue * mult3
+
+plot(vwapValue, "VWAP", color = vwapColor, linewidth = 2, offset = offset)
+
+u1 = plot(showBand1 ? upper1 : na, "Upper Band 1", color = band1Color, offset = offset)
+l1 = plot(showBand1 ? lower1 : na, "Lower Band 1", color = band1Color, offset = offset)
+u2 = plot(showBand2 ? upper2 : na, "Upper Band 2", color = band2Color, offset = offset)
+l2 = plot(showBand2 ? lower2 : na, "Lower Band 2", color = band2Color, offset = offset)
+u3 = plot(showBand3 ? upper3 : na, "Upper Band 3", color = band3Color, offset = offset)
+l3 = plot(showBand3 ? lower3 : na, "Lower Band 3", color = band3Color, offset = offset)
+
+fill(u1, l1, color = color.new(band1Color, 90), title = "Band 1 Fill")
+fill(u2, u1, color = color.new(band2Color, 93), title = "Band 2 Fill (upper)")
+fill(l1, l2, color = color.new(band2Color, 93), title = "Band 2 Fill (lower)")
+fill(u3, u2, color = color.new(band3Color, 95), title = "Band 3 Fill (upper)")
+fill(l2, l3, color = color.new(band3Color, 95), title = "Band 3 Fill (lower)")
+
+// ---------------------------------------------------------------------------
+// Alerts
+// ---------------------------------------------------------------------------
+alertcondition(ta.cross(close, vwapValue), title = "Price Crossed VWAP", message = "Price crossed the anchored VWAP")
+alertcondition(ta.cross(close, upper2), title = "Price Crossed Upper Band 2", message = "Price crossed the +2 StdDev VWAP band")
+alertcondition(ta.cross(close, lower2), title = "Price Crossed Lower Band 2", message = "Price crossed the -2 StdDev VWAP band")

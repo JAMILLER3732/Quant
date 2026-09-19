@@ -1,0 +1,53 @@
+//@version=6
+
+// =============================================================================
+// Keltner Channel (Custom)
+// -----------------------------------------------------------------------------
+// NOTE: "Kessler Channel" is not a recognized/standard indicator. This script
+// implements the Keltner Channel (Chester Keltner / Linda Bradford Raschke),
+// an ATR-based volatility channel, which is almost certainly the intended
+// indicator. Rename the file/title if a different indicator was meant.
+//
+// Basis = moving average of price; Bands = basis +/- (ATR or range MA) * mult.
+// =============================================================================
+
+indicator(title = "Keltner Channel (Custom)", shorttitle = "Keltner Custom", overlay = true)
+
+// ---------------------------------------------------------------------------
+// Inputs
+// ---------------------------------------------------------------------------
+grpKC        = "Keltner Channel Settings"
+length       = input.int(20, "Length", minval = 1, group = grpKC)
+srcInput     = input.source(close, "Basis Source", group = grpKC)
+maType       = input.string("EMA", "Basis MA Type", options = ["EMA", "SMA"], group = grpKC)
+useTrueRange = input.bool(true, "Use True Range (ATR)", group = grpKC)
+atrLength    = input.int(10, "ATR / Range Length", minval = 1, group = grpKC)
+mult         = input.float(1.5, "Range Multiplier", minval = 0.001, step = 0.1, group = grpKC)
+
+grpDisplay = "Display"
+basisColor = input.color(color.new(color.blue, 0), "Basis", group = grpDisplay)
+bandColor  = input.color(color.new(color.blue, 60), "Upper/Lower", group = grpDisplay)
+fillColor  = input.color(color.new(color.blue, 92), "Fill", group = grpDisplay)
+
+// ---------------------------------------------------------------------------
+// Basis and range
+// ---------------------------------------------------------------------------
+basis      = maType == "EMA" ? ta.ema(srcInput, length) : ta.sma(srcInput, length)
+rangeValue = useTrueRange ? ta.atr(atrLength) : ta.sma(high - low, atrLength)
+
+upper = basis + rangeValue * mult
+lower = basis - rangeValue * mult
+
+// ---------------------------------------------------------------------------
+// Plots
+// ---------------------------------------------------------------------------
+plot(basis, "Basis", color = basisColor)
+p1 = plot(upper, "Upper", color = bandColor)
+p2 = plot(lower, "Lower", color = bandColor)
+fill(p1, p2, color = fillColor)
+
+// ---------------------------------------------------------------------------
+// Alerts
+// ---------------------------------------------------------------------------
+alertcondition(ta.cross(close, upper), title = "Price Crossed Upper Keltner", message = "Price crossed above the upper Keltner Channel band")
+alertcondition(ta.cross(close, lower), title = "Price Crossed Lower Keltner", message = "Price crossed below the lower Keltner Channel band")

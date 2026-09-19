@@ -1,0 +1,175 @@
+//@version=6
+
+// =============================================================================
+// Volume Profile (Fixed Range / Session)
+// -----------------------------------------------------------------------------
+// Builds a horizontal histogram of traded volume by price for either the
+// current session or a fixed lookback window, then derives the Point of
+// Control (POC) and the Value Area High/Low (VAH/VAL) from that histogram.
+// Designed to be used stand-alone or paired with VWAP / Bollinger / Keltner /
+// Z-Score for confluence-based reversal zones (see the companion write-up).
+// =============================================================================
+
+indicator(title = "Volume Profile (Fixed Range / Session)", shorttitle = "VolProfile", overlay = true, max_bars_back = 1000)
+
+// ---------------------------------------------------------------------------
+// Inputs
+// ---------------------------------------------------------------------------
+grpProfile = "Profile Settings"
+anchorMode   = input.string("Session", "Anchor Mode", options = ["Session", "Fixed Lookback"], group = grpProfile,
+     tooltip = "Session rebuilds the profile from the first bar of the current trading day. Fixed Lookback always profiles the last N bars.")
+lookbackBars = input.int(200, "Lookback Bars (Fixed Lookback mode)", minval = 20, maxval = 1000, group = grpProfile)
+rowsCount    = input.int(24, "Number of Price Rows", minval = 10, maxval = 100, group = grpProfile)
+valueAreaPct = input.float(70.0, "Value Area %", minval = 50.0, maxval = 95.0, step = 1.0, group = grpProfile)
+
+grpDisplay      = "Display Settings"
+maxProfileWidth = input.int(50, "Max Profile Width (bars)", minval = 10, maxval = 150, group = grpDisplay)
+rightOffset     = input.int(5, "Gap From Last Bar (bars)", minval = 0, maxval = 50, group = grpDisplay)
+showValueArea   = input.bool(true, "Highlight Value Area", group = grpDisplay)
+showPOC         = input.bool(true, "Show POC Line", group = grpDisplay)
+showVAHVAL      = input.bool(true, "Show VAH / VAL Lines", group = grpDisplay)
+extendLinesLeft = input.bool(true, "Extend POC / VAH / VAL Left To Anchor", group = grpDisplay)
+
+colorProfile   = input.color(color.new(color.blue, 70), "Profile (Outside Value Area)", group = grpDisplay)
+colorValueArea = input.color(color.new(color.blue, 40), "Profile (Inside Value Area)", group = grpDisplay)
+colorPOC       = input.color(color.new(color.red, 0), "POC Color", group = grpDisplay)
+colorVAHVAL    = input.color(color.new(color.orange, 0), "VAH / VAL Color", group = grpDisplay)
+
+// ---------------------------------------------------------------------------
+// Anchor detection: track the bar_index where the current session started
+// ---------------------------------------------------------------------------
+var int anchorBarIndex = 0
+newSession = timeframe.change("D")
+
+if anchorMode == "Session" and newSession
+    anchorBarIndex := bar_index
+
+int effectiveLookback = anchorMode == "Session" ? math.min(bar_index - anchorBarIndex + 1, 1000) : lookbackBars
+effectiveLookback := math.max(effectiveLookback, 2)
+
+// ---------------------------------------------------------------------------
+// Persistent drawing objects (deleted and redrawn each recalculation)
+// ---------------------------------------------------------------------------
+var box[]   profileBoxes = array.new_box(0)
+var line    pocLine      = na
+var line    vahLine      = na
+var line    valLine      = na
+var label   pocLabel     = na
+var label   vahLabel     = na
+var label   valLabel     = na
+
+// Persisted so alertcondition() can reference the latest levels unconditionally
+var float pocPriceGlobal = na
+var float vahPriceGlobal = na
+var float valPriceGlobal = na
+
+// ---------------------------------------------------------------------------
+// Core calculation — only runs on the most recent bar to keep the script fast
+// ---------------------------------------------------------------------------
+if barstate.islast
+    // Clear whatever was drawn on the previous realtime tick
+    if array.size(profileBoxes) > 0
+        for i = 0 to array.size(profileBoxes) - 1
+            box.delete(array.get(profileBoxes, i))
+        array.clear(profileBoxes)
+    line.delete(pocLine)
+    line.delete(vahLine)
+    line.delete(valLine)
+    label.delete(pocLabel)
+    label.delete(vahLabel)
+    label.delete(valLabel)
+
+    // Pass 1: find the high/low of the lookback window
+    float rangeHigh = -1e10
+    float rangeLow  = 1e10
+    for i = 0 to effectiveLookback - 1
+        rangeHigh := math.max(rangeHigh, high[i])
+        rangeLow  := math.min(rangeLow, low[i])
+
+    float step = (rangeHigh - rangeLow) / rowsCount
+
+    if step > 0
+        float[] volBins = array.new_float(rowsCount, 0.0)
+
+        // Pass 2: distribute each bar's volume across the price rows its
+        // high-low range overlaps (proportional split across touched rows)
+        for i = 0 to effectiveLookback - 1
+            float barHigh = high[i]
+            float barLow  = low[i]
+            float barVol  = volume[i]
+            int lowBin  = int(math.max(0, math.min(rowsCount - 1, math.floor((barLow  - rangeLow) / step))))
+            int highBin = int(math.max(0, math.min(rowsCount - 1, math.floor((barHigh - rangeLow) / step))))
+            int touched = highBin - lowBin + 1
+            float volEach = barVol / touched
+            for b = lowBin to highBin
+                array.set(volBins, b, array.get(volBins, b) + volEach)
+
+        // Point of Control = the row with the most volume
+        float maxVol = array.max(volBins)
+        int pocBin   = array.indexof(volBins, maxVol)
+
+        // Value Area = expand outward from the POC row until valueAreaPct%
+        // of total session/window volume is captured
+        float totalVol  = array.sum(volBins)
+        float targetVol = totalVol * valueAreaPct / 100.0
+
+        int upperBin = pocBin
+        int lowerBin = pocBin
+        float accumulated = array.get(volBins, pocBin)
+
+        while accumulated < targetVol and (upperBin < rowsCount - 1 or lowerBin > 0)
+            float upVol   = upperBin < rowsCount - 1 ? array.get(volBins, upperBin + 1) : -1.0
+            float downVol = lowerBin > 0 ? array.get(volBins, lowerBin - 1) : -1.0
+            if upVol >= downVol
+                upperBin += 1
+                accumulated += upVol
+            else
+                lowerBin -= 1
+                accumulated += downVol
+
+        int xLeft   = bar_index + rightOffset
+        int anchorX = anchorMode == "Session" ? anchorBarIndex : bar_index - effectiveLookback + 1
+
+        // Draw one horizontal box per price row, width scaled to its volume
+        for b = 0 to rowsCount - 1
+            float binVol    = array.get(volBins, b)
+            float widthPct  = maxVol > 0 ? binVol / maxVol : 0.0
+            int barWidth    = int(math.round(maxProfileWidth * widthPct))
+            float priceLow  = rangeLow + b * step
+            float priceHigh = priceLow + step
+            bool inValueArea = b >= lowerBin and b <= upperBin
+            color binColor  = inValueArea and showValueArea ? colorValueArea : colorProfile
+            box bx = box.new(left = xLeft, top = priceHigh, right = xLeft + math.max(barWidth, 1), bottom = priceLow,
+                 border_color = color.new(color.gray, 60), bgcolor = binColor)
+            array.push(profileBoxes, bx)
+
+        float pocPrice = rangeLow + pocBin * step + step / 2
+        float vahPrice = rangeLow + (upperBin + 1) * step
+        float valPrice = rangeLow + lowerBin * step
+
+        pocPriceGlobal := pocPrice
+        vahPriceGlobal := vahPrice
+        valPriceGlobal := valPrice
+
+        int lineStartX = extendLinesLeft ? anchorX : xLeft
+        int lineEndX   = xLeft + maxProfileWidth
+
+        if showPOC
+            pocLine  := line.new(x1 = lineStartX, y1 = pocPrice, x2 = lineEndX, y2 = pocPrice, color = colorPOC, width = 2, style = line.style_solid)
+            pocLabel := label.new(x = lineEndX, y = pocPrice, text = "POC " + str.tostring(pocPrice, format.mintick),
+                 style = label.style_label_left, color = color.new(color.white, 100), textcolor = colorPOC, size = size.small)
+
+        if showVAHVAL
+            vahLine  := line.new(x1 = lineStartX, y1 = vahPrice, x2 = lineEndX, y2 = vahPrice, color = colorVAHVAL, width = 1, style = line.style_dashed)
+            valLine  := line.new(x1 = lineStartX, y1 = valPrice, x2 = lineEndX, y2 = valPrice, color = colorVAHVAL, width = 1, style = line.style_dashed)
+            vahLabel := label.new(x = lineEndX, y = vahPrice, text = "VAH " + str.tostring(vahPrice, format.mintick),
+                 style = label.style_label_left, color = color.new(color.white, 100), textcolor = colorVAHVAL, size = size.small)
+            valLabel := label.new(x = lineEndX, y = valPrice, text = "VAL " + str.tostring(valPrice, format.mintick),
+                 style = label.style_label_left, color = color.new(color.white, 100), textcolor = colorVAHVAL, size = size.small)
+
+// ---------------------------------------------------------------------------
+// Alerts (usable stand-alone or as one leg of a multi-indicator alert)
+// ---------------------------------------------------------------------------
+alertcondition(not na(pocPriceGlobal) and ta.cross(close, pocPriceGlobal), title = "Price Crossed POC", message = "Price crossed the Volume Profile POC level")
+alertcondition(not na(vahPriceGlobal) and ta.cross(close, vahPriceGlobal), title = "Price Crossed VAH", message = "Price crossed the Value Area High")
+alertcondition(not na(valPriceGlobal) and ta.cross(close, valPriceGlobal), title = "Price Crossed VAL", message = "Price crossed the Value Area Low")
