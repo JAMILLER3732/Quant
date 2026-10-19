@@ -1,0 +1,528 @@
+// This Pine Script® code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+//@version=6
+indicator("VP Reversal Model — 3D / 5D / 7D / Monthly Volume Profiles + HVN Zones", shorttitle = "VP Reversal Model", overlay = true, max_boxes_count = 500, max_lines_count = 500, max_labels_count = 500)
+
+// ════════════════════════════════════════════════════════════════════════════════════════
+//  ANCHORING RULE (from the "volume profile anchoring assistance chart")
+//  Futures sessions open at 6 PM ET the evening before the trading day they belong to.
+//  An N-day profile = the N full sessions before the current session + the current
+//  (developing) session, i.e. it is anchored at the 6 PM open N sessions back:
+//
+//              7D anchor (6 PM)      5D anchor (6 PM)      3D anchor (6 PM)
+//    Mon   ->  Wed (2 wks back)      Sun (prev week)       Tue (prev week)
+//    Tue   ->  Thu (2 wks back)      Mon (prev week)       Wed (prev week)
+//    Wed   ->  Sun (prev week)       Tue (prev week)       Thu (prev week)
+//    Thu   ->  Mon (prev week)       Wed (prev week)       Sun (this week)
+//    Fri   ->  Tue (prev week)       Thu (prev week)       Mon (this week)
+//
+//  Monthly = every session whose trading date falls in the current (or previous) month.
+// ════════════════════════════════════════════════════════════════════════════════════════
+
+// ───────────────────────────── Inputs ─────────────────────────────
+const string GRP_SESS = "Session / anchoring"
+const string DM_WEEK  = "Weekdays (matches chart)"
+const string DM_SESS  = "Actual sessions (skip holidays)"
+const string MM_CUR   = "Current month"
+const string MM_PREV  = "Previous month"
+
+string TZ         = input.string("America/New_York", "Anchor time zone", group = GRP_SESS, tooltip = "Time zone the 6 PM session open is measured in. Leave on America/New_York for CME futures.")
+int    OPEN_HOUR  = input.int(18, "Session open  hour", minval = 0, maxval = 23, inline = "open", group = GRP_SESS)
+int    OPEN_MIN   = input.int(0, "min", minval = 0, maxval = 59, inline = "open", group = GRP_SESS)
+string DAY_MODE   = input.string(DM_WEEK, "Day counting", options = [DM_WEEK, DM_SESS], group = GRP_SESS, tooltip = "Weekdays: anchors land on the exact weekday from the chart, even around holidays.\nActual sessions: counts real trading sessions in the data, so a holiday is skipped and the profile still holds N full sessions.")
+string MONTH_MODE = input.string(MM_CUR, "Monthly profile", options = [MM_CUR, MM_PREV], group = GRP_SESS)
+
+const string GRP_PROF = "Profiles  (toggle visibility · color · confluence weight)"
+bool  SHOW_3D = input.bool(true, "3-Day  ", inline = "p3", group = GRP_PROF)
+color COL_3D  = input.color(#FF5252, "", inline = "p3", group = GRP_PROF)
+int   W_3D    = input.int(4, "weight", minval = 0, inline = "p3", group = GRP_PROF)
+bool  SHOW_5D = input.bool(true, "5-Day  ", inline = "p5", group = GRP_PROF)
+color COL_5D  = input.color(#FFA726, "", inline = "p5", group = GRP_PROF)
+int   W_5D    = input.int(3, "weight", minval = 0, inline = "p5", group = GRP_PROF)
+bool  SHOW_7D = input.bool(true, "7-Day  ", inline = "p7", group = GRP_PROF)
+color COL_7D  = input.color(#42A5F5, "", inline = "p7", group = GRP_PROF)
+int   W_7D    = input.int(2, "weight", minval = 0, inline = "p7", group = GRP_PROF)
+bool  SHOW_M  = input.bool(true, "Monthly", inline = "pm", group = GRP_PROF)
+color COL_M   = input.color(#AB47BC, "", inline = "pm", group = GRP_PROF)
+int   W_M     = input.int(1, "weight", minval = 0, inline = "pm", group = GRP_PROF)
+
+const string GRP_CALC = "Profile calculation"
+int    ROWS      = input.int(24, "Number of rows", minval = 5, maxval = 100, group = GRP_CALC, tooltip = "Same meaning as TradingView's Volume Profile 'Rows Layout: Number of Rows' (default 24). Match the value you use on your own VP to line up HVNs.")
+float  VA_PCT    = input.float(70, "Value area %", minval = 1, maxval = 100, group = GRP_CALC)
+bool   USE_LTF   = input.bool(false, "Use intrabar data", inline = "ltf", group = GRP_CALC, tooltip = "Builds the profiles from lower-timeframe bars (like TradingView's built-in VP) for more precise volume placement. Leave off to use chart bars. Bars without intrabar data fall back to the chart bar.")
+string LTF       = input.timeframe("1", "", inline = "ltf", group = GRP_CALC)
+int    N_HVN     = input.int(3, "HVNs per profile", minval = 1, maxval = 5, group = GRP_CALC)
+int    MIN_SEP   = input.int(3, "Min distance between HVNs (rows)", minval = 1, group = GRP_CALC, tooltip = "HVNs are local volume peaks in the profile, ranked by volume. A lower-ranked peak closer than this to a higher-ranked one is skipped, so each HVN is a distinct node.")
+float  ZONE_PCT  = input.float(100, "Widen HVN zone into rows ≥ % of HVN volume", minval = 1, maxval = 100, group = GRP_CALC, tooltip = "100 = zone is the HVN row only. Lower values (e.g. 80) widen the zone into adjacent rows holding at least that share of the HVN's volume.")
+
+const string GRP_DISP = "Display"
+bool   SHOW_HIST   = input.bool(true, "Histograms", inline = "h", group = GRP_DISP)
+int    HIST_W      = input.int(30, "width", minval = 5, maxval = 80, inline = "h", group = GRP_DISP)
+int    HIST_OFF    = input.int(10, "offset", minval = 1, maxval = 100, inline = "h", group = GRP_DISP)
+bool   SHOW_ZONES  = input.bool(true, "HVN zones", inline = "z", group = GRP_DISP)
+int    ZONE_TR     = input.int(82, "transparency", minval = 0, maxval = 100, inline = "z", group = GRP_DISP)
+bool   SHOW_POC    = input.bool(true, "POC lines", inline = "l", group = GRP_DISP)
+bool   SHOW_VA     = input.bool(false, "VAH / VAL lines", inline = "l", group = GRP_DISP)
+bool   SHOW_ANCHOR = input.bool(true, "Anchor lines", inline = "a", group = GRP_DISP)
+bool   SHOW_LABELS = input.bool(true, "Labels", inline = "a", group = GRP_DISP)
+bool   SHOW_TABLE  = input.bool(true, "Table", inline = "t", group = GRP_DISP)
+string TABLE_POS   = input.string(position.top_right, "", options = [position.top_right, position.top_left, position.bottom_right, position.bottom_left, position.middle_right], inline = "t", group = GRP_DISP)
+
+const string GRP_OPT = "Option levels"
+bool   SHOW_OPT = input.bool(true, "Show option levels", group = GRP_OPT)
+string OPT_TXT  = input.text_area("", "Levels (one per line or ; separated)", group = GRP_OPT, tooltip = "Paste the day's option levels, one per line, as  price label  e.g.\n25000 Call Wall\n24500 Put Wall\n24780 Zero Gamma\nNo thousands separators (write 25000, not 25,000).")
+color  OPT_COL  = input.color(#00E5FF, "Color", group = GRP_OPT)
+
+const string GRP_RZ = "Reversal zones (confluence)"
+bool  SHOW_RZ   = input.bool(true, "Show reversal zones", group = GRP_RZ)
+int   TOL_TICKS = input.int(8, "Merge tolerance (ticks)", minval = 0, group = GRP_RZ, tooltip = "HVN zones that overlap or sit within this many ticks of each other are merged into one confluence zone. Option levels within this distance of a zone count toward it.")
+int   W_OPT     = input.int(3, "Option level weight", minval = 0, group = GRP_RZ)
+int   MIN_SCORE = input.int(5, "Min score to mark", minval = 1, group = GRP_RZ, tooltip = "Score = sum of the weights of every profile with an HVN in the zone (+ option weight if an option level sits in it).\nDefaults: 3D 4 · 5D 3 · 7D 2 · Monthly 1 · Option 3.\nE.g. 3D+5D = 7, 3D+option = 7, 5D+7D = 5, 7D+Monthly = 3 (not marked).")
+color RZ_COL    = input.color(#00E676, "Color", group = GRP_RZ)
+
+// ───────────────────────────── Types ─────────────────────────────
+type HVN
+    int   rank
+    int   row
+    float vol
+    float bot
+    float top
+
+type Profile
+    string     name
+    color      col
+    int        weight
+    bool       ok       = false
+    bool       complete = false
+    int        anchorTime
+    float      lo
+    float      rowH
+    array<float> vols
+    float      total
+    int        poc
+    int        vaLo
+    int        vaHi
+    array<HVN> hvns
+
+// ───────────────────────────── Helpers ─────────────────────────────
+const float MS_DAY   = 86400000.0
+const int   MAX_ITEMS = 99000
+int OPEN_MINS = OPEN_HOUR * 60 + OPEN_MIN
+
+// Trading date (days since 1970-01-01) of timestamp t: bars at/after the session open belong
+// to the next day, and weekend dates roll forward to Monday (Sunday 6 PM opens Monday).
+f_tradingDay(int t) =>
+    int dn = int(math.floor(timestamp("UTC", year(t, TZ), month(t, TZ), dayofmonth(t, TZ), 0, 0) / MS_DAY))
+    if hour(t, TZ) * 60 + minute(t, TZ) >= OPEN_MINS
+        dn += 1
+    int dow = (dn + 3) % 7  // 0 = Mon … 6 = Sun
+    if dow == 5
+        dn += 2
+    else if dow == 6
+        dn += 1
+    dn
+
+// Consecutive Mon–Fri numbering, so "N weekdays back" is a plain subtraction.
+f_weekdayOrd(int dn) =>
+    int(math.floor((dn + 3) / 7.0)) * 5 + (dn + 3) % 7
+
+f_monthKey(int dn) =>
+    int ts = dn * 86400000
+    year(ts, "UTC") * 12 + month(ts, "UTC") - 1
+
+// First index whose value is >= target (array is non-decreasing).
+f_lowerBound(array<int> a, int target) =>
+    int lo = 0
+    int hi = a.size()
+    while lo < hi
+        int mid = int(math.floor((lo + hi) / 2.0))
+        if a.get(mid) < target
+            lo := mid + 1
+        else
+            hi := mid
+    lo
+
+f_row(float price, float lo, float rowH) =>
+    math.max(0, math.min(ROWS - 1, int(math.floor((price - lo) / rowH))))
+
+f_px(float p) =>
+    str.tostring(p, format.mintick)
+
+// ───────────────────────────── Data collection ─────────────────────────────
+if not timeframe.isintraday
+    runtime.error("VP Reversal Model needs an intraday chart (e.g. 1m–60m).")
+if USE_LTF and timeframe.in_seconds(LTF) > timeframe.in_seconds(timeframe.period)
+    runtime.error("Intrabar timeframe must be lower than the chart timeframe.")
+
+var array<int>   aT = array.new<int>()     // bar open time
+var array<float> aH = array.new<float>()
+var array<float> aL = array.new<float>()
+var array<float> aV = array.new<float>()
+var array<int>   aD = array.new<int>()     // day key (weekday ordinal or session count)
+var array<int>   aM = array.new<int>()     // month key of the trading date
+
+var int  lastTd    = na
+var int  sessCount = 0
+var int  lastKey   = na
+var int  firstKey  = na
+var int  firstMon  = na
+var bool truncated = false
+
+string ltfRes = USE_LTF ? LTF : timeframe.period
+[ltT, ltH, ltL, ltV] = request.security_lower_tf(syminfo.tickerid, ltfRes, [time, high, low, volume])
+
+bool useIntra = USE_LTF and ltT.size() > 0
+int  cnt      = useIntra ? ltT.size() : 1
+for j = 0 to cnt - 1
+    int   t = useIntra ? ltT.get(j) : time
+    float h = useIntra ? ltH.get(j) : high
+    float l = useIntra ? ltL.get(j) : low
+    float v = nz(useIntra ? ltV.get(j) : volume)
+    int td = f_tradingDay(t)
+    if na(lastTd) or td != lastTd
+        lastTd    := td
+        sessCount += 1
+    int key = DAY_MODE == DM_WEEK ? f_weekdayOrd(td) : sessCount
+    int mon = f_monthKey(td)
+    if na(firstKey)
+        firstKey := key
+        firstMon := mon
+    // New trading day: drop data no profile can need any more (older than the 7D anchor and the monthly start).
+    if na(lastKey) or key != lastKey
+        lastKey := key
+        int keepMon = MONTH_MODE == MM_PREV ? mon - 1 : mon
+        int cut = math.min(f_lowerBound(aD, key - 7), f_lowerBound(aM, keepMon))
+        if cut > 0
+            aT := aT.slice(cut, aT.size()).copy()
+            aH := aH.slice(cut, aH.size()).copy()
+            aL := aL.slice(cut, aL.size()).copy()
+            aV := aV.slice(cut, aV.size()).copy()
+            aD := aD.slice(cut, aD.size()).copy()
+            aM := aM.slice(cut, aM.size()).copy()
+    if aT.size() >= MAX_ITEMS
+        aT := aT.slice(5000, aT.size()).copy()
+        aH := aH.slice(5000, aH.size()).copy()
+        aL := aL.slice(5000, aL.size()).copy()
+        aV := aV.slice(5000, aV.size()).copy()
+        aD := aD.slice(5000, aD.size()).copy()
+        aM := aM.slice(5000, aM.size()).copy()
+        truncated := true
+        firstKey  := aD.get(0)
+        firstMon  := aM.get(0)
+    if not na(h) and not na(l)
+        aT.push(t)
+        aH.push(h)
+        aL.push(l)
+        aV.push(v)
+        aD.push(key)
+        aM.push(mon)
+
+// ───────────────────────────── Profile engine ─────────────────────────────
+// Builds a volume-at-price profile over stored items s..e. Each bar's volume is spread across
+// the rows its high–low range covers, in proportion to the overlap.
+f_build(string name, color col, int weight, int s, int e, bool complete) =>
+    Profile p = Profile.new(name, col, weight)
+    p.complete := complete
+    if s >= 0 and e >= s and e < aT.size()
+        float lo = aL.get(s)
+        float hi = aH.get(s)
+        for i = s to e
+            lo := math.min(lo, aL.get(i))
+            hi := math.max(hi, aH.get(i))
+        float rowH = hi > lo ? (hi - lo) / ROWS : syminfo.mintick
+        array<float> vols = array.new<float>(ROWS, 0.0)
+        for i = s to e
+            float v = aV.get(i)
+            if v > 0
+                float h  = aH.get(i)
+                float l  = aL.get(i)
+                int   r0 = f_row(l, lo, rowH)
+                int   r1 = f_row(h, lo, rowH)
+                if r0 == r1 or h <= l
+                    vols.set(r0, vols.get(r0) + v)
+                else
+                    float span = h - l
+                    for r = r0 to r1
+                        float bot = lo + r * rowH
+                        float ov  = math.min(h, bot + rowH) - math.max(l, bot)
+                        if ov > 0
+                            vols.set(r, vols.get(r) + v * ov / span)
+        float total = vols.sum()
+        if total > 0
+            p.ok         := true
+            p.anchorTime := aT.get(s)
+            p.lo         := lo
+            p.rowH       := rowH
+            p.vols       := vols
+            p.total      := total
+            // POC + value area (expand from POC toward the heavier neighbouring row)
+            int poc = vols.indexof(vols.max())
+            int up  = poc
+            int dn  = poc
+            float acc = vols.get(poc)
+            float target = total * VA_PCT / 100
+            while acc < target and (up < ROWS - 1 or dn > 0)
+                float vUp = up < ROWS - 1 ? vols.get(up + 1) : -1.0
+                float vDn = dn > 0 ? vols.get(dn - 1) : -1.0
+                if vUp >= vDn
+                    up  += 1
+                    acc += vUp
+                else
+                    dn  -= 1
+                    acc += vDn
+            p.poc  := poc
+            p.vaLo := dn
+            p.vaHi := up
+            // HVNs: local peaks ranked by volume, each at least MIN_SEP rows from a stronger one
+            array<int>   pkR = array.new<int>()
+            array<float> pkV = array.new<float>()
+            for r = 0 to ROWS - 1
+                float v  = vols.get(r)
+                float vl = r > 0 ? vols.get(r - 1) : 0.0
+                float vr = r < ROWS - 1 ? vols.get(r + 1) : 0.0
+                if v > 0 and v >= vl and v > vr
+                    pkR.push(r)
+                    pkV.push(v)
+            array<HVN> hv = array.new<HVN>()
+            if pkR.size() > 0
+                array<int> rank = pkV.sort_indices(order.descending)
+                for k in rank
+                    int  r   = pkR.get(k)
+                    bool far = true
+                    for x in hv
+                        if math.abs(x.row - r) < MIN_SEP
+                            far := false
+                    if far
+                        float thr = vols.get(r) * ZONE_PCT / 100
+                        int a = r
+                        int b = r
+                        if ZONE_PCT < 100
+                            while a > 0 and vols.get(a - 1) >= thr
+                                a -= 1
+                            while b < ROWS - 1 and vols.get(b + 1) >= thr
+                                b += 1
+                        hv.push(HVN.new(hv.size() + 1, r, vols.get(r), lo + a * rowH, lo + (b + 1) * rowH))
+                    if hv.size() >= N_HVN
+                        break
+            p.hvns := hv
+    p
+
+f_isHvnRow(Profile p, int r) =>
+    bool hit = false
+    for x in p.hvns
+        if x.row == r
+            hit := true
+    hit
+
+// ───────────────────────────── Drawing state ─────────────────────────────
+var array<box>   gBoxes  = array.new<box>()
+var array<line>  gLines  = array.new<line>()
+var array<label> gLabels = array.new<label>()
+var table        gTable  = na
+
+f_clearAll() =>
+    for b in gBoxes
+        b.delete()
+    for l in gLines
+        l.delete()
+    for lb in gLabels
+        lb.delete()
+    gBoxes.clear()
+    gLines.clear()
+    gLabels.clear()
+
+f_label(int x, float y, string txt, color col, string style, string xl) =>
+    gLabels.push(label.new(x, y, txt, xloc = xl, style = style, color = color.new(col, 100), textcolor = col, size = size.small))
+
+// ───────────────────────────── Main (last bar only) ─────────────────────────────
+if barstate.islast and aT.size() > 0
+    f_clearAll()
+    int sz     = aT.size()
+    int curKey = aD.get(sz - 1)
+    int curMon = aM.get(sz - 1)
+
+    // Anchors
+    int k3 = curKey - 3
+    int k5 = curKey - 5
+    int k7 = curKey - 7
+    Profile p3 = f_build("3D", COL_3D, W_3D, f_lowerBound(aD, k3), sz - 1, firstKey < k3)
+    Profile p5 = f_build("5D", COL_5D, W_5D, f_lowerBound(aD, k5), sz - 1, firstKey < k5)
+    Profile p7 = f_build("7D", COL_7D, W_7D, f_lowerBound(aD, k7), sz - 1, firstKey < k7)
+    Profile pM = MONTH_MODE == MM_CUR ? f_build("Monthly", COL_M, W_M, f_lowerBound(aM, curMon), sz - 1, firstMon < curMon) : f_build("Prev Month", COL_M, W_M, f_lowerBound(aM, curMon - 1), f_lowerBound(aM, curMon) - 1, firstMon < curMon - 1)
+
+    array<Profile> profs = array.from(p3, p5, p7, pM)
+    array<bool>    shown = array.from(SHOW_3D, SHOW_5D, SHOW_7D, SHOW_M)
+
+    int labelX = bar_index + HIST_OFF + (SHOW_HIST ? 4 * (HIST_W + 4) : 0)
+
+    // Profiles: histograms, POC/VA, anchors, HVN zones
+    int col = 0
+    for [i, p] in profs
+        if shown.get(i) and p.ok
+            float top = p.lo + ROWS * p.rowH
+            if SHOW_HIST
+                int   x0 = bar_index + HIST_OFF + col * (HIST_W + 4)
+                float mx = p.vols.max()
+                for r = 0 to ROWS - 1
+                    int len = int(math.round(p.vols.get(r) / mx * HIST_W))
+                    if len > 0
+                        float bot = p.lo + r * p.rowH
+                        int   tr  = r == p.poc ? 0 : f_isHvnRow(p, r) ? 20 : r >= p.vaLo and r <= p.vaHi ? 55 : 80
+                        gBoxes.push(box.new(x0, bot + p.rowH, x0 + len, bot, border_color = chart.bg_color, border_width = 1, bgcolor = color.new(p.col, tr)))
+                f_label(x0, top, p.name + (p.complete ? "" : " ⚠"), p.col, label.style_label_lower_left, xloc.bar_index)
+                col += 1
+            if SHOW_ANCHOR
+                gLines.push(line.new(p.anchorTime, p.lo, p.anchorTime, top, xloc = xloc.bar_time, extend = extend.both, color = color.new(p.col, 40), style = line.style_dotted))
+                if SHOW_LABELS
+                    f_label(p.anchorTime, top, p.name + " ▸ " + str.format_time(p.anchorTime, "EEE MMM d HH:mm", TZ), p.col, label.style_label_lower_left, xloc.bar_time)
+            if SHOW_POC
+                float poc = p.lo + (p.poc + 0.5) * p.rowH
+                gLines.push(line.new(p.anchorTime, poc, time, poc, xloc = xloc.bar_time, extend = extend.right, color = p.col, width = 2))
+            if SHOW_VA
+                float vah = p.lo + (p.vaHi + 1) * p.rowH
+                float val = p.lo + p.vaLo * p.rowH
+                gLines.push(line.new(p.anchorTime, vah, time, vah, xloc = xloc.bar_time, extend = extend.right, color = color.new(p.col, 30), style = line.style_dashed))
+                gLines.push(line.new(p.anchorTime, val, time, val, xloc = xloc.bar_time, extend = extend.right, color = color.new(p.col, 30), style = line.style_dashed))
+            if SHOW_ZONES
+                for x in p.hvns
+                    gBoxes.push(box.new(p.anchorTime, x.top, time, x.bot, xloc = xloc.bar_time, extend = extend.right, border_color = color.new(p.col, 30), border_style = line.style_dashed, bgcolor = color.new(p.col, ZONE_TR)))
+                    if SHOW_LABELS
+                        f_label(labelX, (x.top + x.bot) / 2, p.name + " HVN" + str.tostring(x.rank), p.col, label.style_label_left, xloc.bar_index)
+
+    // Option levels
+    array<float>  optP = array.new<float>()
+    array<string> optN = array.new<string>()
+    string raw = str.replace_all(str.replace_all(OPT_TXT, ";", "\n"), ",", "\n")
+    for item in str.split(raw, "\n")
+        float  price = na
+        string name  = ""
+        for tok in str.split(item, " ")
+            string clean = str.replace_all(tok, ":", "")
+            if clean != ""
+                float n = str.tonumber(clean)
+                if na(price) and not na(n)
+                    price := n
+                else
+                    name := name == "" ? clean : name + " " + clean
+        if not na(price)
+            optP.push(price)
+            optN.push(name == "" ? "Option" : name)
+    if SHOW_OPT
+        for [i, op] in optP
+            gLines.push(line.new(bar_index - 1, op, bar_index, op, extend = extend.both, color = OPT_COL, style = line.style_dashed, width = 2))
+            f_label(labelX, op, optN.get(i) + " " + f_px(op), OPT_COL, label.style_label_left, xloc.bar_index)
+
+    // Reversal zones: cluster HVN zones from all visible profiles, score by profile weights + option levels
+    float tol = TOL_TICKS * syminfo.mintick
+    array<float> zb = array.new<float>()
+    array<float> zt = array.new<float>()
+    array<int>   zp = array.new<int>()
+    for [i, p] in profs
+        if shown.get(i) and p.ok
+            for x in p.hvns
+                zb.push(x.bot)
+                zt.push(x.top)
+                zp.push(i)
+    array<float>  rzB = array.new<float>()
+    array<float>  rzT = array.new<float>()
+    array<int>    rzS = array.new<int>()
+    array<int>    rzL = array.new<int>()
+    array<string> rzX = array.new<string>()
+    if zb.size() > 0
+        array<int> ord = zb.sort_indices(order.ascending)
+        int nz_ = ord.size()
+        int k = 0
+        while k < nz_
+            int   first = ord.get(k)
+            float cb = zb.get(first)
+            float ct = zt.get(first)
+            array<bool> has = array.new<bool>(4, false)
+            has.set(zp.get(first), true)
+            k += 1
+            while k < nz_ and zb.get(ord.get(k)) <= ct + tol
+                int m = ord.get(k)
+                ct := math.max(ct, zt.get(m))
+                has.set(zp.get(m), true)
+                k += 1
+            int    score = 0
+            int    left  = 0
+            string parts = ""
+            for [pi, hp] in has
+                if hp
+                    Profile pp = profs.get(pi)
+                    score += pp.weight
+                    left  := math.max(left, pp.anchorTime)
+                    parts += (parts == "" ? "" : "·") + pp.name
+            string opts = ""
+            for [oi, op] in optP
+                if op >= cb - tol and op <= ct + tol
+                    opts += (opts == "" ? "" : ", ") + optN.get(oi)
+            if opts != ""
+                score += W_OPT
+                parts += "·OPT (" + opts + ")"
+            if score >= MIN_SCORE
+                rzB.push(cb)
+                rzT.push(ct)
+                rzS.push(score)
+                rzL.push(left)
+                rzX.push(parts)
+
+    if SHOW_RZ
+        for [i, b] in rzB
+            float t = rzT.get(i)
+            gBoxes.push(box.new(rzL.get(i), t, time, b, xloc = xloc.bar_time, extend = extend.right, border_color = RZ_COL, border_width = 2, bgcolor = color.new(RZ_COL, 80)))
+            if SHOW_LABELS
+                f_label(labelX + 8, (t + b) / 2, "◆ REVERSAL ZONE " + rzX.get(i) + "  score " + str.tostring(rzS.get(i)) + "  " + f_px(b) + "–" + f_px(t), RZ_COL, label.style_label_left, xloc.bar_index)
+            if barstate.isconfirmed and high >= b and low <= t
+                alert("VP Reversal Model: " + syminfo.ticker + " is trading in reversal zone " + f_px(b) + "–" + f_px(t) + " (" + rzX.get(i) + ", score " + str.tostring(rzS.get(i)) + ")", alert.freq_once_per_bar_close)
+
+    // Table
+    if SHOW_TABLE
+        if not na(gTable)
+            gTable.delete()
+        gTable := table.new(TABLE_POS, 4 + N_HVN, 8, bgcolor = color.new(color.black, 20), border_color = color.new(color.gray, 70), border_width = 1)
+        color hdr = color.new(color.white, 0)
+        gTable.cell(0, 0, "Profile", text_color = hdr, text_size = size.small)
+        gTable.cell(1, 0, "Anchor (" + TZ + ")", text_color = hdr, text_size = size.small)
+        gTable.cell(2, 0, "POC", text_color = hdr, text_size = size.small)
+        for n = 1 to N_HVN
+            gTable.cell(2 + n, 0, "HVN" + str.tostring(n), text_color = hdr, text_size = size.small)
+        gTable.cell(3 + N_HVN, 0, "Data", text_color = hdr, text_size = size.small)
+        for [i, p] in profs
+            int row = i + 1
+            color c = shown.get(i) ? p.col : color.gray
+            gTable.cell(0, row, p.name + (shown.get(i) ? "" : " (off)"), text_color = c, text_size = size.small)
+            if p.ok
+                gTable.cell(1, row, str.format_time(p.anchorTime, "EEE MMM d HH:mm", TZ), text_color = c, text_size = size.small)
+                gTable.cell(2, row, f_px(p.lo + (p.poc + 0.5) * p.rowH), text_color = c, text_size = size.small)
+                for [n, x] in p.hvns
+                    gTable.cell(3 + n, row, f_px(x.bot) + "–" + f_px(x.top), text_color = c, text_size = size.small)
+                gTable.cell(3 + N_HVN, row, p.complete ? "✔" : "⚠ load more history", text_color = p.complete ? color.new(color.lime, 0) : color.new(color.orange, 0), text_size = size.small)
+            else
+                gTable.cell(1, row, "no volume data", text_color = color.gray, text_size = size.small)
+        // Nearest reversal zones to price
+        string above = "—"
+        string below = "—"
+        string inside = ""
+        float dA = na
+        float dB = na
+        for [i, b] in rzB
+            float t = rzT.get(i)
+            string z = f_px(b) + "–" + f_px(t) + "  (" + rzX.get(i) + ")"
+            if close >= b and close <= t
+                inside := z
+            else if b > close and (na(dA) or b - close < dA)
+                dA := b - close
+                above := z
+            else if t < close and (na(dB) or close - t < dB)
+                dB := close - t
+                below := z
+        gTable.cell(0, 5, "RZ above", text_color = RZ_COL, text_size = size.small)
+        gTable.cell(1, 5, above, text_color = RZ_COL, text_size = size.small)
+        gTable.merge_cells(1, 5, 3 + N_HVN, 5)
+        gTable.cell(0, 6, "RZ below", text_color = RZ_COL, text_size = size.small)
+        gTable.cell(1, 6, below, text_color = RZ_COL, text_size = size.small)
+        gTable.merge_cells(1, 6, 3 + N_HVN, 6)
+        if inside != "" or truncated
+            gTable.cell(0, 7, inside != "" ? "IN ZONE" : "Note", text_color = color.yellow, text_size = size.small)
+            gTable.cell(1, 7, inside != "" ? inside : "History capped at " + str.tostring(MAX_ITEMS) + " bars — use a higher chart TF", text_color = color.yellow, text_size = size.small)
+            gTable.merge_cells(1, 7, 3 + N_HVN, 7)
