@@ -7,7 +7,7 @@ import { caseName } from "@/lib/vault/lang";
 import type { Strategy } from "@/lib/vault/types";
 import MarkdownEditor from "@/components/vault/MarkdownEditor";
 import { useVault } from "@/components/vault/VaultContext";
-import { Btn, Chip, Field, Input, PageHeader, Panel, Select, TabBar, Textarea, Toggle } from "@/components/vault/ui";
+import { Btn, Chip, Field, Input, PageHeader, Panel, Select, TabBar, Textarea, Toggle, useSay } from "@/components/vault/ui";
 
 type TabId = "general" | "stages" | "kinds" | "verdicts" | "lists" | "instruments" | "tags" | "metrics" | "fields" | "backup";
 
@@ -43,6 +43,7 @@ const lines = (s: string) => s.split("\n").map((x) => x.trim()).filter(Boolean);
 export default function WorkspacePage() {
   useTabTitle("workspace.config");
   const { config, saveConfig, toast, isAdmin, confirm, lang } = useVault();
+  const say = useSay();
   const [draft, setDraft] = useState<WorkspaceConfig>(config);
   const [tab, setTab] = useState<TabId>("general");
   const [busy, setBusy] = useState(false);
@@ -111,7 +112,7 @@ export default function WorkspacePage() {
           <>
             {dirty && <Chip color="var(--v-warn)">● unsaved</Chip>}
             <Btn size="sm" variant="ghost" disabled={!dirty} onClick={() => setDraft(config)}>revert</Btn>
-            <Btn variant="primary" disabled={!dirty || busy} onClick={save}>{busy ? "writing…" : ":w save"}</Btn>
+            <Btn variant="primary" disabled={!dirty || busy} onClick={save}>{busy ? say("writing…", "saving…") : say(":w save", "save changes")}</Btn>
           </>
         }
       />

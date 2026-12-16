@@ -6,8 +6,9 @@ import type { CustomField, MetricDef, ResourceKey } from "@/lib/vault/config";
 import { api, useFetch } from "@/lib/vault/client";
 import type { Activity } from "@/lib/vault/types";
 import Markdown from "./Markdown";
+import { caseName } from "@/lib/vault/lang";
 import { useVault, type Formatters } from "./VaultContext";
-import { Avatar, Btn, Chip, Field, Input, K, N, P, S, Select, Textarea, Toggle } from "./ui";
+import { Avatar, Btn, Chip, Field, Input, K, N, P, S, Select, Textarea, Toggle, useSay } from "./ui";
 
 /* ---------- metric formatting ---------- */
 export function formatMetric(fmt: Formatters, def: MetricDef | undefined, v: unknown): string {
@@ -142,6 +143,8 @@ export function CustomFieldsView({ resource, value }: { resource: ResourceKey; v
 /* ---------- key/value parameter editor ---------- */
 export function ParamsEditor({ value, onChange }: { value: Record<string, unknown>; onChange: (v: Record<string, unknown>) => void }) {
   const [raw, setRaw] = useState(false);
+  const say = useSay();
+  const plain = useVault().prefs.plainMode;
   const [text, setText] = useState(() => JSON.stringify(value ?? {}, null, 2));
   const [err, setErr] = useState<string | null>(null);
   const entries = Object.entries(value ?? {});
@@ -158,6 +161,7 @@ export function ParamsEditor({ value, onChange }: { value: Record<string, unknow
   return (
     <div className="space-y-1">
       <div className="flex justify-end">
+        {!plain && (
         <button
           type="button"
           className="text-[11px] text-v-muted hover:text-v-accent"
@@ -169,6 +173,7 @@ export function ParamsEditor({ value, onChange }: { value: Record<string, unknow
         >
           {raw ? "table view" : "edit as JSON"}
         </button>
+        )}
       </div>
       {raw ? (
         <>
@@ -191,6 +196,15 @@ export function ParamsEditor({ value, onChange }: { value: Record<string, unknow
         </>
       ) : (
         <>
+          {plain && (
+            <div className="grid grid-cols-[1fr_auto_1.4fr_auto] gap-1 text-[11px] text-v-muted">
+              <span>Setting (any words)</span>
+              <span />
+              <span>Value</span>
+              <span className="w-4" />
+            </div>
+          )}
+          {entries.length === 0 && plain && <div className="text-[11px] text-v-cmt">e.g. “opening range minutes” = 30, “ATR filter” = 5</div>}
           {entries.map(([k, v], i) => (
             <div key={i} className="grid grid-cols-[1fr_auto_1.4fr_auto] items-center gap-1">
               <Input
@@ -217,11 +231,12 @@ export function ParamsEditor({ value, onChange }: { value: Record<string, unknow
             type="button"
             onClick={() => {
               let i = entries.length + 1;
-              while (`param_${i}` in (value ?? {})) i++;
-              onChange({ ...value, [`param_${i}`]: "" });
+              const base = say("param_", "setting ");
+              while (`${base}${i}` in (value ?? {})) i++;
+              onChange({ ...value, [`${base}${i}`]: "" });
             }}
           >
-            + param
+            {say("+ param", "+ add setting")}
           </Btn>
         </>
       )}
@@ -230,14 +245,14 @@ export function ParamsEditor({ value, onChange }: { value: Record<string, unknow
 }
 
 export function ParamsView({ params }: { params: Record<string, unknown> }) {
-  const { lang } = useVault();
+  const { lang, prefs } = useVault();
   const e = Object.entries(params ?? {});
   if (!e.length) return <span className="text-xs text-v-cmt">{lang.comment} no parameters</span>;
   return (
     <div className="text-xs space-y-0.5">
       {e.map(([k, v]) => (
         <div key={k}>
-          <span className="text-v-accent">{k}</span>
+          <span className="text-v-accent" title={k}>{caseName(k, prefs.naming)}</span>
           <P>{lang.assign}</P>
           {typeof v === "number" ? <N>{v}</N> : typeof v === "boolean" ? <K>{lang.bool(v)}</K> : typeof v === "string" ? <S>{lang.str(v)}</S> : <span className="text-v-type">{JSON.stringify(v)}</span>}
         </div>
@@ -251,6 +266,7 @@ type Comment = { id: number; body: string; created_at: string; created_by: numbe
 
 export function Comments({ type, id }: { type: string; id: number }) {
   const { me, fmt, toast, isAdmin, confirm } = useVault();
+  const say = useSay();
   const { data, reload } = useFetch<{ comments: Comment[] }>(`comments?type=${type}&id=${id}`);
   const [body, setBody] = useState("");
   const [busy, setBusy] = useState(false);
@@ -285,7 +301,7 @@ export function Comments({ type, id }: { type: string; id: number }) {
                     reload();
                   }}
                 >
-                  rm
+                  {say("rm", "delete")}
                 </button>
               )}
             </div>
@@ -309,7 +325,7 @@ export function Comments({ type, id }: { type: string; id: number }) {
           />
           <div className="flex justify-end">
             <Btn variant="primary" size="sm" disabled={busy || !body.trim()} onClick={post}>
-              git commit -m
+              {say("git commit -m", "post comment")}
             </Btn>
           </div>
         </div>

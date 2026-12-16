@@ -3,10 +3,11 @@
 import { useState } from "react";
 import { useFetch } from "@/lib/vault/client";
 import type { MemberLite, Strategy } from "@/lib/vault/types";
+import { LivePreview } from "../CodeView";
 import MarkdownEditor from "../MarkdownEditor";
 import { CustomFieldsForm, missingRequired, ParamsEditor } from "../parts";
 import { useVault } from "../VaultContext";
-import { Btn, Combo, Field, Input, Panel, Select, TagInput, Textarea, Toggle } from "../ui";
+import { Btn, Combo, Field, Input, Panel, Select, TagInput, Textarea, Toggle, useSay } from "../ui";
 
 export type StrategyDraft = Partial<Strategy>;
 
@@ -30,6 +31,7 @@ export default function StrategyForm({
   draftKey?: string;
 }) {
   const { config, toast } = useVault();
+  const say = useSay();
   const members = useFetch<{ members: MemberLite[] }>("members");
   const [d, setD] = useState<StrategyDraft>({ ...EMPTY_STRATEGY, ...initial });
   const [busy, setBusy] = useState(false);
@@ -64,7 +66,7 @@ export default function StrategyForm({
         }
       }}
     >
-      <Panel title="definition">
+      <Panel title={say("definition", "The basics")}>
         <div className="grid gap-v md:grid-cols-6">
           <Field label="name" type="str" className="md:col-span-4">
             <Input value={d.name} onChange={(e) => set("name", e.target.value)} placeholder="ES Opening Range Breakout" autoFocus />
@@ -116,24 +118,28 @@ export default function StrategyForm({
         </div>
       </Panel>
 
-      <Panel title="thesis & rules">
+      <Panel title={say("thesis & rules", "The idea & the rules — just write normally, it turns into code below")}>
         <div className="grid gap-v md:grid-cols-2">
           <Field label="hypothesis" type="str" hint="the falsifiable claim + why the edge should exist" className="md:col-span-2">
-            <Textarea rows={3} value={d.hypothesis} onChange={(e) => set("hypothesis", e.target.value)} />
+            <Textarea rows={3} value={d.hypothesis} onChange={(e) => set("hypothesis", e.target.value)} placeholder="Big moves in the first 30 minutes tend to keep going because overnight orders pile in at the open." />
+            <LivePreview text={d.hypothesis ?? ""} kind="doc" />
           </Field>
           <Field label="entry_rules" type="fn">
-            <Textarea rows={5} value={d.entry_rules} onChange={(e) => set("entry_rules", e.target.value)} placeholder={"- long when price closes above OR high\n- filter: ATR(14) > x"} />
+            <Textarea rows={5} value={d.entry_rules} onChange={(e) => set("entry_rules", e.target.value)} placeholder={"Buy when price breaks above the opening range high\nOnly trade between 9:30 and 11:00\nDon't trade if ATR is below 5 points"} />
+            <LivePreview text={d.entry_rules ?? ""} />
           </Field>
           <Field label="exit_rules" type="fn">
-            <Textarea rows={5} value={d.exit_rules} onChange={(e) => set("exit_rules", e.target.value)} placeholder={"- target 2R\n- stop at OR low\n- flat by 15:55 ET"} />
+            <Textarea rows={5} value={d.exit_rules} onChange={(e) => set("exit_rules", e.target.value)} placeholder={"Stop at 10 ticks\nTarget 2R\nMove stop to break even after 1R\nBe flat by 3:55pm"} />
+            <LivePreview text={d.exit_rules ?? ""} />
           </Field>
           <Field label="risk_rules" type="fn" className="md:col-span-2">
-            <Textarea rows={3} value={d.risk_rules} onChange={(e) => set("risk_rules", e.target.value)} placeholder="position sizing, max daily loss, kill switch…" />
+            <Textarea rows={3} value={d.risk_rules} onChange={(e) => set("risk_rules", e.target.value)} placeholder={"Risk 1% per trade\nMax 3 trades a day\nMax daily loss $1,500"} />
+            <LivePreview text={d.risk_rules ?? ""} />
           </Field>
         </div>
       </Panel>
 
-      <Panel title="parameters">
+      <Panel title={say("parameters", "Settings / numbers to tune")}>
         <ParamsEditor value={(d.params as Record<string, unknown>) ?? {}} onChange={(v) => set("params", v)} />
       </Panel>
 
@@ -148,11 +154,11 @@ export default function StrategyForm({
       <div className="flex justify-end gap-2">
         {onCancel && (
           <Btn type="button" variant="ghost" onClick={onCancel}>
-            :q! discard
+            {say(":q! discard", "cancel")}
           </Btn>
         )}
         <Btn type="submit" variant="primary" disabled={busy}>
-          {busy ? "writing…" : `:w ${submitLabel}`}
+          {busy ? say("writing…", "saving…") : say(`:w ${submitLabel}`, submitLabel)}
         </Btn>
       </div>
     </form>

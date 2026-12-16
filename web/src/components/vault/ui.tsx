@@ -4,7 +4,14 @@ import Link from "next/link";
 import { useEffect, useId, useState } from "react";
 import clsx from "clsx";
 import { kindById, stageById, tagColor, verdictById } from "@/lib/vault/config";
+import { plainLabel } from "@/lib/vault/plain";
 import { useVault } from "./VaultContext";
+
+/** Pick wording: plain English (default) or the code-flavoured original. */
+export function useSay() {
+  const { prefs } = useVault();
+  return (code: string, plain: string) => (prefs.plainMode ? plain : code);
+}
 
 /* ---------- syntax tokens ---------- */
 export const K = ({ children }: { children: React.ReactNode }) => <span className="text-v-kw">{children}</span>;
@@ -228,6 +235,24 @@ export function Field({
   children: React.ReactNode;
   className?: string;
 }) {
+  const { prefs } = useVault();
+  if (prefs.plainMode) {
+    const p = plainLabel(label);
+    const h = p.hint ?? hint;
+    return (
+      <label className={clsx("block min-w-0", className)}>
+        <div className="mb-1 flex items-baseline justify-between gap-2 text-xs">
+          <span className="font-semibold text-v-fg">{p.label}</span>
+          <span className="truncate text-[10px] text-v-cmt opacity-70" aria-hidden>
+            {label}
+            {type ? `: ${type}` : ""}
+          </span>
+        </div>
+        {children}
+        {h && <div className="mt-1 text-[11px] text-v-muted">{h}</div>}
+      </label>
+    );
+  }
   return (
     <label className={clsx("block min-w-0", className)}>
       <div className="mb-1 text-xs">

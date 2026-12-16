@@ -9,12 +9,13 @@ import DatasetForm from "@/components/vault/forms/DatasetForm";
 import Markdown from "@/components/vault/Markdown";
 import { Comments, CustomFieldsView } from "@/components/vault/parts";
 import { useVault } from "@/components/vault/VaultContext";
-import { Btn, CodeLines, ErrorBox, K, Loading, P, PageHeader, Panel, S, Tags, VerdictBadge } from "@/components/vault/ui";
+import { Btn, CodeLines, ErrorBox, K, Loading, P, PageHeader, Panel, S, Tags, VerdictBadge, useSay } from "@/components/vault/ui";
 
 export default function DatasetPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const { fmt, toast, confirm, canEdit, me, isAdmin, lang } = useVault();
+  const say = useSay();
   const { data, error, setData } = useFetch<{ item: Dataset }>(`r/datasets/${id}`);
   const exps = useFetch<{ items: Experiment[] }>(`r/experiments?dataset_id=${id}&limit=200`);
   const [editing, setEditing] = useState(false);
@@ -53,11 +54,11 @@ export default function DatasetPage() {
             {canEdit && <Btn size="sm" onClick={() => setEditing(true)}>✎ edit</Btn>}
             {(d.created_by === me.id || isAdmin) && (
               <Btn size="sm" variant="danger" onClick={async () => {
-                if (!(await confirm(`rm dataset "${d.name}"? Linked experiments are kept but unlinked.`))) return;
+                if (!(await confirm(`${say("rm dataset", "Delete dataset")} "${d.name}"? Linked experiments are kept but unlinked.`))) return;
                 await api(`r/datasets/${d.id}`, { method: "DELETE" });
                 emitChange();
                 router.push("/vault/datasets");
-              }}>rm</Btn>
+              }}>{say("rm", "delete")}</Btn>
             )}
           </>
         }

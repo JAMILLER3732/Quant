@@ -6,14 +6,29 @@ import { api, useTabTitle } from "@/lib/vault/client";
 import { caseName, fileName, LANGS, pascal } from "@/lib/vault/lang";
 import { DASHBOARD_WIDGETS, DEFAULT_PREFS, type Prefs } from "@/lib/vault/prefs";
 import { COLOR_KEYS, FONTS, THEMES, themeById } from "@/lib/vault/themes";
+import { LivePreview } from "@/components/vault/CodeView";
 import { useVault } from "@/components/vault/VaultContext";
 import { Btn, Field, Input, K, PageHeader, Panel, Select, T, TabBar, Textarea, Toggle } from "@/components/vault/ui";
 
+// "editor.lineNumbers" -> "Line numbers"
+function humanize(label: string) {
+  const last = label.split(".").pop() ?? label;
+  const w = last.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/[_-]/g, " ").toLowerCase();
+  return w.charAt(0).toUpperCase() + w.slice(1);
+}
+
 function Row({ label, desc, children }: { label: string; desc?: string; children: React.ReactNode }) {
+  const { prefs } = useVault();
   return (
     <div className="grid items-center gap-2 border-b border-v-border/40 py-2 sm:grid-cols-[16rem_1fr]">
       <div>
-        <div className="text-xs text-v-accent">&quot;{label}&quot;</div>
+        {prefs.plainMode ? (
+          <div className="text-xs">
+            <span className="font-semibold text-v-fg">{humanize(label)}</span> <span className="text-[10px] text-v-cmt opacity-70">&quot;{label}&quot;</span>
+          </div>
+        ) : (
+          <div className="text-xs text-v-accent">&quot;{label}&quot;</div>
+        )}
         {desc && <div className="text-[11px] text-v-cmt">{desc}</div>}
       </div>
       <div className="min-w-0">{children}</div>
@@ -29,6 +44,7 @@ export default function SettingsPage() {
   const { prefs, setPrefs, colors, me, setMe, toast, confirm, config } = v;
   const router = useRouter();
   const [tab, setTab] = useState<TabId>("appearance");
+  const [demo, setDemo] = useState("Buy when price breaks above the opening range high, stop at 10 ticks\nBe flat by 3:55pm");
   const [json, setJson] = useState("");
   const [jsonErr, setJsonErr] = useState<string | null>(null);
   const [profile, setProfile] = useState({ display_name: me.display_name, bio: me.bio, avatar_color: me.avatar_color });
@@ -125,6 +141,22 @@ export default function SettingsPage() {
 
         {tab === "editor" && (
           <div className="space-y-4">
+            <Panel title="Plain English — write normally, see it as code">
+              <Row label="vault.plainEnglish" desc="labels, buttons and hints in everyday words; the code look stays as decoration">
+                <Toggle checked={prefs.plainMode} onChange={(x) => setPrefs({ plainMode: x })} label={prefs.plainMode ? "on" : "off (full code jargon)"} />
+              </Row>
+              <Row label="rules.display" desc="how rules you typed are shown on a strategy page (you can flip it there too)">
+                <div className="flex gap-1">
+                  <Btn size="sm" variant={prefs.rulesView === "code" ? "primary" : "default"} onClick={() => setPrefs({ rulesView: "code" })}>{"</>"} converted to code</Btn>
+                  <Btn size="sm" variant={prefs.rulesView === "text" ? "primary" : "default"} onClick={() => setPrefs({ rulesView: "text" })}>¶ as I wrote it</Btn>
+                </div>
+              </Row>
+              <div className="pt-3">
+                <div className="mb-1 text-[11px] text-v-muted">Try it — type a rule:</div>
+                <Textarea rows={2} value={demo} onChange={(e) => setDemo(e.target.value)} />
+                <LivePreview text={demo} />
+              </div>
+            </Panel>
             <Panel title="vault.languageMode — how records are rendered as source code">
               <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                 {LANGS.map((l) => (

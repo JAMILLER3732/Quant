@@ -7,15 +7,16 @@ import { kindById } from "@/lib/vault/config";
 import { api, emitChange, useFetch, useTabTitle } from "@/lib/vault/client";
 import type { Entry } from "@/lib/vault/types";
 import EntryForm from "@/components/vault/forms/EntryForm";
-import Markdown from "@/components/vault/Markdown";
+import { PlainAsCode } from "@/components/vault/CodeView";
 import { Comments, CustomFieldsView } from "@/components/vault/parts";
 import { useVault } from "@/components/vault/VaultContext";
-import { Avatar, Btn, Chip, ErrorBox, KindBadge, Loading, PageHeader, Panel, Tags } from "@/components/vault/ui";
+import { Avatar, Btn, Chip, ErrorBox, KindBadge, Loading, PageHeader, Panel, Tags, useSay } from "@/components/vault/ui";
 
 export default function EntryPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const { config, fmt, toast, confirm, canEdit, me, isAdmin, lang } = useVault();
+  const say = useSay();
   const { data, error, setData } = useFetch<{ item: Entry }>(`r/entries/${id}`);
   const [editing, setEditing] = useState(false);
   const e = data?.item;
@@ -65,11 +66,11 @@ export default function EntryPage() {
             <Btn size="sm" onClick={() => { navigator.clipboard.writeText(`[[entry:${e.id}]]`); toast("reference copied: [[entry:" + e.id + "]]", "info"); }}>⧉ ref</Btn>
             {(mine || isAdmin) && (
               <Btn size="sm" variant="danger" onClick={async () => {
-                if (!(await confirm(`rm journal/${e.id}.md "${e.title}"?`))) return;
+                if (!(await confirm(say(`rm journal/${e.id}.md "${e.title}"?`, `Delete "${e.title}"?`)))) return;
                 await api(`r/entries/${e.id}`, { method: "DELETE" });
                 emitChange();
                 router.push("/vault/journal");
-              }}>rm</Btn>
+              }}>{say("rm", "delete")}</Btn>
             )}
           </>
         }
@@ -91,7 +92,7 @@ export default function EntryPage() {
         <Panel title="custom fields" className="mt-4"><CustomFieldsView resource="entries" value={e.custom} /></Panel>
       )}
       <article className="mt-4 rounded-v border border-v-border bg-v-bg px-5 py-4">
-        <Markdown>{e.content_md}</Markdown>
+        <PlainAsCode text={e.content_md ?? ""} initial="text" empty="empty note" />
       </article>
       <Panel title={`discussion (${e.comment_count})`} className="mt-6">
         {e.visibility === "private" ? <span className="text-xs text-v-cmt">{lang.comment} private entries have no discussion</span> : <Comments type="entry" id={e.id} />}

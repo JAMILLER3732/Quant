@@ -467,6 +467,8 @@ function Palette({ seed, onClose }: { seed: string; onClose: () => void }) {
       { id: "cmp", label: "Compare experiments", run: go("/vault/experiments?compare=1") },
       ...THEMES.map((t) => ({ id: `theme:${t.id}`, label: `theme: ${t.label}`, hint: t.dark ? "dark" : "light", run: () => setPrefs({ theme: t.id, colorOverrides: {} }) })),
       ...LANGS.map((l) => ({ id: `lang:${l.id}`, label: `language mode: ${l.label}`, hint: `.${l.ext}`, run: () => setPrefs({ lang: l.id }) })),
+      { id: "toggle:plain", label: `Toggle plain English labels (now ${prefs.plainMode ? "on" : "off"})`, run: () => setPrefs({ plainMode: !prefs.plainMode }) },
+      { id: "toggle:rules", label: `Show rules ${prefs.rulesView === "code" ? "as written" : "as code"}`, run: () => setPrefs({ rulesView: prefs.rulesView === "code" ? "text" : "code" }) },
       { id: "toggle:sidebar", label: `Toggle sidebar`, hint: "⌘B", run: () => setPrefs({ showSidebar: !prefs.showSidebar }) },
       { id: "toggle:lines", label: `Toggle line numbers`, run: () => setPrefs({ showLineNumbers: !prefs.showLineNumbers }) },
       { id: "toggle:scan", label: `Toggle CRT scanlines`, run: () => setPrefs({ scanlines: !prefs.scanlines }) },

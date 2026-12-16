@@ -7,7 +7,7 @@ import type { Dataset, Experiment, Strategy } from "@/lib/vault/types";
 import MarkdownEditor from "../MarkdownEditor";
 import { CustomFieldsForm, formatMetric, missingRequired, ParamsEditor } from "../parts";
 import { useVault } from "../VaultContext";
-import { Btn, Combo, Field, Input, Panel, Select, TagInput, Textarea, Toggle } from "../ui";
+import { Btn, Combo, Field, Input, Panel, Select, TagInput, Textarea, Toggle, useSay } from "../ui";
 
 export type ExperimentDraft = Partial<Experiment>;
 
@@ -25,6 +25,7 @@ export default function ExperimentForm({
   draftKey?: string;
 }) {
   const { config, toast, fmt, lang } = useVault();
+  const say = useSay();
   const strategies = useFetch<{ items: Strategy[] }>("r/strategies?limit=500&sort=name&dir=asc");
   const datasets = useFetch<{ items: Dataset[] }>("r/datasets?limit=500&sort=name&dir=asc");
   const [d, setD] = useState<ExperimentDraft>({
@@ -228,8 +229,8 @@ export default function ExperimentForm({
       <MarkdownEditor value={d.notes_md ?? ""} onChange={(v) => set("notes_md", v)} onSave={submit} draftKey={draftKey} filename="RUN_NOTES.md" minHeight={200} />
 
       <div className="flex justify-end gap-2">
-        {onCancel && <Btn variant="ghost" onClick={onCancel}>:q! discard</Btn>}
-        <Btn variant="primary" disabled={busy} onClick={submit}>{busy ? "writing…" : `:w ${submitLabel}`}</Btn>
+        {onCancel && <Btn variant="ghost" onClick={onCancel}>{say(":q! discard", "cancel")}</Btn>}
+        <Btn variant="primary" disabled={busy} onClick={submit}>{busy ? say("writing…", "saving…") : say(`:w ${submitLabel}`, submitLabel)}</Btn>
       </div>
     </div>
   );

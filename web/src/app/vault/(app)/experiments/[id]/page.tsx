@@ -8,10 +8,10 @@ import { computeMetrics, equityCurve, histogram, monteCarlo } from "@/lib/vault/
 import type { Entry, Experiment } from "@/lib/vault/types";
 import ExperimentForm from "@/components/vault/forms/ExperimentForm";
 import { Histogram, LineChart } from "@/components/vault/Charts";
-import Markdown from "@/components/vault/Markdown";
+import { PlainAsCode } from "@/components/vault/CodeView";
 import { Comments, CustomFieldsView, formatMetric, metricTone, ParamsView } from "@/components/vault/parts";
 import { useVault } from "@/components/vault/VaultContext";
-import { Btn, Chip, CodeLines, Cmt, ErrorBox, K, KindBadge, Loading, N, P, PageHeader, Panel, S, Select, Stat, TabBar, Tags, VerdictBadge } from "@/components/vault/ui";
+import { Btn, Chip, CodeLines, Cmt, ErrorBox, K, KindBadge, Loading, N, P, PageHeader, Panel, S, Select, Stat, TabBar, Tags, VerdictBadge, useSay } from "@/components/vault/ui";
 
 type TabId = "results" | "trades" | "robustness" | "notes";
 
@@ -19,6 +19,7 @@ export default function ExperimentPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const { config, fmt, toast, confirm, canEdit, me, isAdmin, lang } = useVault();
+  const say = useSay();
   const { data, error, setData } = useFetch<{ item: Experiment }>(`r/experiments/${id}`);
   const notes = useFetch<{ items: Entry[] }>(`r/entries?experiment_id=${id}`);
   const [editing, setEditing] = useState(false);
@@ -114,11 +115,11 @@ export default function ExperimentPage() {
             <Btn size="sm" onClick={() => downloadText(`run_${e.id}_trades.csv`, toCsv(trades as never, ["t", "side", "sym", "pnl"]), "text/csv")} disabled={!trades.length}>⤓ trades</Btn>
             {(e.created_by === me.id || isAdmin) && (
               <Btn size="sm" variant="danger" onClick={async () => {
-                if (!(await confirm(`rm experiments/run_${e.id}.json?`))) return;
+                if (!(await confirm(say(`rm experiments/run_${e.id}.json?`, `Delete test run "${e.title}"?`)))) return;
                 await api(`r/experiments/${e.id}`, { method: "DELETE" });
                 emitChange();
                 router.push("/vault/experiments");
-              }}>rm</Btn>
+              }}>{say("rm", "delete")}</Btn>
             )}
           </>
         }
@@ -324,7 +325,7 @@ export default function ExperimentPage() {
 
           {tab === "notes" && (
             <div className="space-y-4">
-              <Panel file="RUN_NOTES.md"><Markdown>{e.notes_md}</Markdown></Panel>
+              <Panel file="RUN_NOTES.md"><PlainAsCode text={e.notes_md ?? ""} initial="text" empty="no notes" /></Panel>
               {(notes.data?.items.length ?? 0) > 0 && (
                 <Panel title="linked journal entries">
                   {notes.data!.items.map((n) => (

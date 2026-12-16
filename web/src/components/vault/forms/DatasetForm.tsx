@@ -5,12 +5,13 @@ import type { Dataset } from "@/lib/vault/types";
 import MarkdownEditor from "../MarkdownEditor";
 import { CustomFieldsForm, missingRequired } from "../parts";
 import { useVault } from "../VaultContext";
-import { Btn, Combo, Field, Input, Panel, TagInput } from "../ui";
+import { Btn, Combo, Field, Input, Panel, TagInput, useSay } from "../ui";
 
 export type DatasetDraft = Partial<Dataset>;
 
 export default function DatasetForm({ initial, onSubmit, onCancel, submitLabel = "save" }: { initial: DatasetDraft; onSubmit: (d: DatasetDraft) => Promise<void>; onCancel?: () => void; submitLabel?: string }) {
   const { config, toast } = useVault();
+  const say = useSay();
   const [d, setD] = useState<DatasetDraft>({ name: "", vendor: "", symbols: [], bar_type: "", resolution: "", roll_method: "", adjustment: "", session: "", timezone: "America/Chicago", location: "", quality_notes: "", tags: [], custom: {}, ...initial });
   const [busy, setBusy] = useState(false);
   const set = <K extends keyof DatasetDraft>(k: K, v: DatasetDraft[K]) => setD((x) => ({ ...x, [k]: v }));
@@ -49,8 +50,8 @@ export default function DatasetForm({ initial, onSubmit, onCancel, submitLabel =
       {config.customFields.datasets.length > 0 && <Panel title="custom fields"><CustomFieldsForm resource="datasets" value={d.custom ?? {}} onChange={(v) => set("custom", v)} /></Panel>}
       <MarkdownEditor value={d.quality_notes ?? ""} onChange={(v) => set("quality_notes", v)} onSave={submit} filename="DATA_QUALITY.md" minHeight={180} />
       <div className="flex justify-end gap-2">
-        {onCancel && <Btn variant="ghost" onClick={onCancel}>:q! discard</Btn>}
-        <Btn variant="primary" disabled={busy} onClick={submit}>{busy ? "writing…" : `:w ${submitLabel}`}</Btn>
+        {onCancel && <Btn variant="ghost" onClick={onCancel}>{say(":q! discard", "cancel")}</Btn>}
+        <Btn variant="primary" disabled={busy} onClick={submit}>{busy ? say("writing…", "saving…") : say(`:w ${submitLabel}`, submitLabel)}</Btn>
       </div>
     </div>
   );

@@ -7,7 +7,7 @@ import type { Entry, Experiment, Strategy } from "@/lib/vault/types";
 import MarkdownEditor from "../MarkdownEditor";
 import { CustomFieldsForm, missingRequired } from "../parts";
 import { useVault } from "../VaultContext";
-import { Btn, Field, Input, Panel, Select, TagInput, Toggle } from "../ui";
+import { Btn, Field, Input, Panel, Select, TagInput, Toggle, useSay } from "../ui";
 
 export type EntryDraft = Partial<Entry>;
 
@@ -25,6 +25,7 @@ export default function EntryForm({
   draftKey?: string;
 }) {
   const { config, toast, lang } = useVault();
+  const say = useSay();
   const strategies = useFetch<{ items: Strategy[] }>("r/strategies?limit=500&sort=name&dir=asc");
   const [d, setD] = useState<EntryDraft>({ title: "", kind: "note", content_md: "", tags: [], visibility: "team", pinned: false, custom: {}, confidence: null, ...initial });
   const exps = useFetch<{ items: Experiment[] }>(d.strategy_id ? `r/experiments?strategy_id=${d.strategy_id}&limit=200` : "r/experiments?limit=100");
@@ -121,8 +122,8 @@ export default function EntryForm({
       <div className="flex items-center justify-between gap-2">
         <span className="text-[11px] text-v-cmt">{kind.icon} {kind.label}</span>
         <div className="flex gap-2">
-          {onCancel && <Btn variant="ghost" onClick={onCancel}>:q! discard</Btn>}
-          <Btn variant="primary" disabled={busy} onClick={submit}>{busy ? "writing…" : `:w ${submitLabel}`}</Btn>
+          {onCancel && <Btn variant="ghost" onClick={onCancel}>{say(":q! discard", "cancel")}</Btn>}
+          <Btn variant="primary" disabled={busy} onClick={submit}>{busy ? say("writing…", "saving…") : say(`:w ${submitLabel}`, submitLabel)}</Btn>
         </div>
       </div>
     </div>

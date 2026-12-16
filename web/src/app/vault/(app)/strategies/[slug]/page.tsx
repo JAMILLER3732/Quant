@@ -11,9 +11,10 @@ import type { Activity, Entry, Experiment, Strategy } from "@/lib/vault/types";
 import { useVault } from "@/components/vault/VaultContext";
 import StrategyForm from "@/components/vault/forms/StrategyForm";
 import Markdown from "@/components/vault/Markdown";
+import { PlainAsCode } from "@/components/vault/CodeView";
 import { LineChart, seriesColor } from "@/components/vault/Charts";
 import { ActivityList, Comments, CustomFieldsView, formatMetric, metricTone, ParamsView } from "@/components/vault/parts";
-import { Btn, Chip, CodeLines, Cmt, Empty, ErrorBox, K, KindBadge, Loading, N, P, PageHeader, Panel, S, StageBadge, T, TabBar, Tags, VerdictBadge, F } from "@/components/vault/ui";
+import { Btn, Chip, CodeLines, Cmt, Empty, ErrorBox, K, KindBadge, Loading, N, P, PageHeader, Panel, S, StageBadge, T, TabBar, Tags, VerdictBadge, F, useSay } from "@/components/vault/ui";
 
 type TabId = "overview" | "gates" | "experiments" | "journal" | "discussion" | "history";
 
@@ -21,6 +22,7 @@ export default function StrategyPage() {
   const { slug } = useParams<{ slug: string }>();
   const router = useRouter();
   const v = useVault();
+  const say = useSay();
   const { config, lang, prefs, fmt, toast, confirm, canEdit, me, isAdmin } = v;
   const { data, error, setData } = useFetch<{ item: Strategy }>(`r/strategies/${slug}`);
   const s = data?.item;
@@ -149,21 +151,21 @@ export default function StrategyPage() {
               </Btn>
               <Btn size="sm" onClick={() => patch({ pinned: !s.pinned, _silent: true }, s.pinned ? "unpinned" : "pinned")}>{s.pinned ? "☆ unpin" : "★ pin"}</Btn>
               <Btn size="sm" onClick={() => setEditing(true)}>✎ edit</Btn>
-              <Btn size="sm" href={`/vault/experiments/new?strategy=${s.id}`}>+ run</Btn>
+              <Btn size="sm" href={`/vault/experiments/new?strategy=${s.id}`}>{say("+ run", "+ test run")}</Btn>
               <Btn size="sm" href={`/vault/journal/new?strategy=${s.id}`}>+ note</Btn>
               {(s.created_by === me.id || isAdmin) && (
                 <Btn
                   size="sm"
                   variant="danger"
                   onClick={async () => {
-                    if (!(await confirm(`rm ${file}? Experiments and journal entries stay but are unlinked.`))) return;
+                    if (!(await confirm(`${say(`rm ${file}?`, `Delete "${s.name}"?`)} Experiments and journal entries stay but are unlinked.`))) return;
                     await api(`r/strategies/${s.id}`, { method: "DELETE" });
                     emitChange();
                     toast(`deleted ${s.name}`);
                     router.push("/vault/strategies");
                   }}
                 >
-                  rm
+                  {say("rm", "delete")}
                 </Btn>
               )}
             </>
@@ -192,19 +194,19 @@ export default function StrategyPage() {
 
           {tab === "overview" && (
             <div className="space-y-4">
-              <Panel title="hypothesis">
-                {s.hypothesis ? <Markdown>{s.hypothesis}</Markdown> : <span className="text-xs text-v-cmt">{lang.comment} TODO: state a falsifiable hypothesis</span>}
+              <Panel title={say("hypothesis", "The idea")}>
+                <PlainAsCode text={s.hypothesis ?? ""} kind="doc" empty={say("TODO: state a falsifiable hypothesis", "no idea written yet — click edit to add one")} />
               </Panel>
               <div className="grid gap-v md:grid-cols-2">
-                <Panel title={<span><F>entry</F>()</span>}>
-                  <Markdown>{s.entry_rules}</Markdown>
+                <Panel title={<span>{say("", "Getting in · ")}<F>entry</F>()</span>}>
+                  <PlainAsCode text={s.entry_rules ?? ""} empty="no entry rules yet" />
                 </Panel>
-                <Panel title={<span><F>exit</F>()</span>}>
-                  <Markdown>{s.exit_rules}</Markdown>
+                <Panel title={<span>{say("", "Getting out · ")}<F>exit</F>()</span>}>
+                  <PlainAsCode text={s.exit_rules ?? ""} empty="no exit rules yet" />
                 </Panel>
               </div>
-              <Panel title={<span><F>risk</F>()</span>}>
-                <Markdown>{s.risk_rules}</Markdown>
+              <Panel title={<span>{say("", "Risk · ")}<F>risk</F>()</span>}>
+                <PlainAsCode text={s.risk_rules ?? ""} empty="no risk rules yet" />
               </Panel>
               <Panel title="params">
                 <ParamsView params={s.params} />

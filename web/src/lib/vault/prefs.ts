@@ -37,6 +37,10 @@ export type Prefs = {
   dashboardWidgets: DashboardWidget[];
   journalView: "list" | "cards" | "timeline";
   experimentColumns: string[];
+  // Plain-English labels and buttons; code stays as decoration.
+  plainMode: boolean;
+  // How rules typed in plain English are shown: converted to code, or as written.
+  rulesView: "code" | "text";
 };
 
 export const DASHBOARD_WIDGETS: { id: string; label: string }[] = [
@@ -84,6 +88,8 @@ export const DEFAULT_PREFS: Prefs = {
   dashboardWidgets: DASHBOARD_WIDGETS.map((w) => ({ id: w.id, visible: true })),
   journalView: "list",
   experimentColumns: ["net_pnl", "trades", "win_rate", "profit_factor", "sharpe", "max_drawdown"],
+  plainMode: true,
+  rulesView: "code",
 };
 
 export function mergePrefs(stored: Partial<Prefs> | null | undefined): Prefs {
