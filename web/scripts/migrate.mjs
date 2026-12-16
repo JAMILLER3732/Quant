@@ -15,7 +15,9 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const schemaPath = path.join(__dirname, "..", "src", "lib", "db", "schema.sql");
 const schema = readFileSync(schemaPath, "utf-8");
 
-const sql = postgres(url, { ssl: "require", max: 1 });
+const forced = process.env.POSTGRES_SSL;
+const ssl = forced === "disable" ? false : forced === "require" ? "require" : /@(localhost|127\.0\.0\.1)[:/]/.test(url) ? false : "require";
+const sql = postgres(url, { ssl, max: 1 });
 
 try {
   await sql.unsafe(schema);

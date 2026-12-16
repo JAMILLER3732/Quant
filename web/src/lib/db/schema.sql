@@ -18,3 +18,173 @@ CREATE TABLE IF NOT EXISTS posts (
 
 CREATE INDEX IF NOT EXISTS idx_posts_status_published_at ON posts (status, published_at DESC);
 CREATE INDEX IF NOT EXISTS idx_posts_slug ON posts (slug);
+
+-- ---------------------------------------------------------------------------
+-- Research Vault: invite-only workspace for logging futures-algo research.
+-- Everything below is idempotent; re-running the migration is safe.
+-- ---------------------------------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS vault_members (
+  id             SERIAL PRIMARY KEY,
+  username       TEXT NOT NULL UNIQUE,
+  display_name   TEXT NOT NULL DEFAULT '',
+  password_hash  TEXT NOT NULL,
+  role           TEXT NOT NULL DEFAULT 'member' CHECK (role IN ('owner', 'admin', 'member', 'viewer')),
+  avatar_color   TEXT NOT NULL DEFAULT '#7aa2f7',
+  bio            TEXT NOT NULL DEFAULT '',
+  prefs          JSONB NOT NULL DEFAULT '{}'::jsonb,
+  disabled       BOOLEAN NOT NULL DEFAULT false,
+  session_epoch  INTEGER NOT NULL DEFAULT 0,
+  invited_by     INTEGER REFERENCES vault_members(id) ON DELETE SET NULL,
+  last_seen_at   TIMESTAMPTZ,
+  created_at     TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS vault_invites (
+  id          SERIAL PRIMARY KEY,
+  code        TEXT NOT NULL UNIQUE,
+  role        TEXT NOT NULL DEFAULT 'member' CHECK (role IN ('admin', 'member', 'viewer')),
+  note        TEXT NOT NULL DEFAULT '',
+  max_uses    INTEGER NOT NULL DEFAULT 1,
+  uses        INTEGER NOT NULL DEFAULT 0,
+  expires_at  TIMESTAMPTZ,
+  revoked     BOOLEAN NOT NULL DEFAULT false,
+  created_by  INTEGER REFERENCES vault_members(id) ON DELETE SET NULL,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Workspace-wide configuration (pipeline stages, entry types, custom fields,
+-- instruments, tags...). One JSONB document per key.
+CREATE TABLE IF NOT EXISTS vault_config (
+  key         TEXT PRIMARY KEY,
+  value       JSONB NOT NULL,
+  updated_by  INTEGER REFERENCES vault_members(id) ON DELETE SET NULL,
+  updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Algorithm / strategy projects moving through the research pipeline.
+CREATE TABLE IF NOT EXISTS vault_strategies (
+  id            SERIAL PRIMARY KEY,
+  name          TEXT NOT NULL,
+  slug          TEXT NOT NULL UNIQUE,
+  summary       TEXT NOT NULL DEFAULT '',
+  hypothesis    TEXT NOT NULL DEFAULT '',
+  stage         TEXT NOT NULL DEFAULT 'idea',
+  status        TEXT NOT NULL DEFAULT 'active',
+  priority      INTEGER NOT NULL DEFAULT 2,
+  style         TEXT NOT NULL DEFAULT '',
+  instruments   TEXT[] NOT NULL DEFAULT '{}',
+  timeframe     TEXT NOT NULL DEFAULT '',
+  session       TEXT NOT NULL DEFAULT '',
+  entry_rules   TEXT NOT NULL DEFAULT '',
+  exit_rules    TEXT NOT NULL DEFAULT '',
+  risk_rules    TEXT NOT NULL DEFAULT '',
+  notes_md      TEXT NOT NULL DEFAULT '',
+  params        JSONB NOT NULL DEFAULT '{}'::jsonb,
+  checklist     JSONB NOT NULL DEFAULT '{}'::jsonb,
+  repo_url      TEXT NOT NULL DEFAULT '',
+  version       TEXT NOT NULL DEFAULT 'v0.1.0',
+  tags          TEXT[] NOT NULL DEFAULT '{}',
+  custom        JSONB NOT NULL DEFAULT '{}'::jsonb,
+  pinned        BOOLEAN NOT NULL DEFAULT false,
+  owner_id      INTEGER REFERENCES vault_members(id) ON DELETE SET NULL,
+  created_by    INTEGER REFERENCES vault_members(id) ON DELETE SET NULL,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Research journal / lab notebook.
+CREATE TABLE IF NOT EXISTS vault_entries (
+  id            SERIAL PRIMARY KEY,
+  title         TEXT NOT NULL,
+  kind          TEXT NOT NULL DEFAULT 'note',
+  content_md    TEXT NOT NULL DEFAULT '',
+  strategy_id   INTEGER REFERENCES vault_strategies(id) ON DELETE SET NULL,
+  experiment_id INTEGER,
+  confidence    INTEGER,
+  tags          TEXT[] NOT NULL DEFAULT '{}',
+  custom        JSONB NOT NULL DEFAULT '{}'::jsonb,
+  pinned        BOOLEAN NOT NULL DEFAULT false,
+  visibility    TEXT NOT NULL DEFAULT 'team' CHECK (visibility IN ('team', 'private')),
+  created_by    INTEGER REFERENCES vault_members(id) ON DELETE SET NULL,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Data sources / datasets used by backtests.
+CREATE TABLE IF NOT EXISTS vault_datasets (
+  id            SERIAL PRIMARY KEY,
+  name          TEXT NOT NULL,
+  vendor        TEXT NOT NULL DEFAULT '',
+  symbols       TEXT[] NOT NULL DEFAULT '{}',
+  bar_type      TEXT NOT NULL DEFAULT '',
+  resolution    TEXT NOT NULL DEFAULT '',
+  roll_method   TEXT NOT NULL DEFAULT '',
+  adjustment    TEXT NOT NULL DEFAULT '',
+  session       TEXT NOT NULL DEFAULT '',
+  timezone      TEXT NOT NULL DEFAULT '',
+  start_date    DATE,
+  end_date      DATE,
+  location      TEXT NOT NULL DEFAULT '',
+  quality_notes TEXT NOT NULL DEFAULT '',
+  tags          TEXT[] NOT NULL DEFAULT '{}',
+  custom        JSONB NOT NULL DEFAULT '{}'::jsonb,
+  created_by    INTEGER REFERENCES vault_members(id) ON DELETE SET NULL,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Backtest / walk-forward / paper / live runs.
+CREATE TABLE IF NOT EXISTS vault_experiments (
+  id            SERIAL PRIMARY KEY,
+  title         TEXT NOT NULL,
+  strategy_id   INTEGER REFERENCES vault_strategies(id) ON DELETE SET NULL,
+  dataset_id    INTEGER REFERENCES vault_datasets(id) ON DELETE SET NULL,
+  run_type      TEXT NOT NULL DEFAULT 'backtest',
+  sample        TEXT NOT NULL DEFAULT 'in-sample',
+  status        TEXT NOT NULL DEFAULT 'complete',
+  verdict       TEXT NOT NULL DEFAULT 'pending',
+  code_ref      TEXT NOT NULL DEFAULT '',
+  instrument    TEXT NOT NULL DEFAULT '',
+  timeframe     TEXT NOT NULL DEFAULT '',
+  period_start  DATE,
+  period_end    DATE,
+  params        JSONB NOT NULL DEFAULT '{}'::jsonb,
+  commission    NUMERIC,
+  slippage_ticks NUMERIC,
+  contracts     NUMERIC,
+  initial_capital NUMERIC,
+  metrics       JSONB NOT NULL DEFAULT '{}'::jsonb,
+  trades        JSONB NOT NULL DEFAULT '[]'::jsonb,
+  notes_md      TEXT NOT NULL DEFAULT '',
+  tags          TEXT[] NOT NULL DEFAULT '{}',
+  custom        JSONB NOT NULL DEFAULT '{}'::jsonb,
+  created_by    INTEGER REFERENCES vault_members(id) ON DELETE SET NULL,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS vault_comments (
+  id           SERIAL PRIMARY KEY,
+  target_type  TEXT NOT NULL,
+  target_id    INTEGER NOT NULL,
+  body         TEXT NOT NULL,
+  created_by   INTEGER REFERENCES vault_members(id) ON DELETE SET NULL,
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS vault_activity (
+  id           SERIAL PRIMARY KEY,
+  member_id    INTEGER REFERENCES vault_members(id) ON DELETE SET NULL,
+  action       TEXT NOT NULL,
+  target_type  TEXT NOT NULL,
+  target_id    INTEGER,
+  summary      TEXT NOT NULL DEFAULT '',
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_vault_entries_strategy ON vault_entries (strategy_id);
+CREATE INDEX IF NOT EXISTS idx_vault_entries_created ON vault_entries (created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_vault_experiments_strategy ON vault_experiments (strategy_id);
+CREATE INDEX IF NOT EXISTS idx_vault_comments_target ON vault_comments (target_type, target_id);
+CREATE INDEX IF NOT EXISTS idx_vault_activity_created ON vault_activity (created_at DESC);
