@@ -255,9 +255,11 @@ once. Passwords are hashed with bcrypt and sessions are signed JWT cookies.
      back to `ADMIN_PASSWORD`).
    - Optional: `POSTGRES_SSL=disable` for a local Postgres without TLS
      (localhost URLs are detected automatically).
-2. `npm run db:migrate` (safe to re-run; it only creates missing tables).
-3. Open `/vault/setup`, enter the setup key and create the owner account.
-   Setup is refused once an owner exists.
+2. Open `/vault/setup`. On first visit it creates the database tables if
+   they don't exist yet (the same `schema.sql`, all `IF NOT EXISTS`), so no
+   manual migration is needed. `npm run db:migrate` still works if you prefer.
+3. Enter the setup key and create the owner account. Setup is refused once
+   an owner exists.
 4. Mint invites in `/vault/team` and send friends the join link.
 
 Tests for the metrics code: `npm run test:vault`.
