@@ -33,7 +33,9 @@
     if (this.__ml && this.__ml.m === "GET" && isV1(this.__ml.u)) {
       this.addEventListener("load", () => {
         try {
-          const body = typeof this.response === "string" ? this.response : this.responseText;
+          const rt = this.responseType;
+        const body = rt === "" || rt === "text" ? this.responseText : rt === "json" ? JSON.stringify(this.response) : null;
+        if (body == null) return; // blob / arraybuffer / document responses aren't logged
           push({ kind: "http", url: new URL(this.__ml.u, ORIGIN).href, method: "GET", status: this.status, body });
         } catch (e) {}
       });
@@ -70,8 +72,8 @@
     });
   }
 
-  // ---- flush to the extension every second ----
-  setInterval(() => { if (queue.length) toExt({ type: "recs", recs: queue.splice(0, queue.length) }); }, 1000);
+  // ---- hand what was captured to the extension (driven by the clock at the bottom) ----
+  const sendQueue = () => { if (queue.length) toExt({ type: "recs", recs: queue.splice(0, queue.length) }); };
 
   // ---- active poller (only in the elected tab) ----
   let plan = [], leader = false;
@@ -81,8 +83,9 @@
     const m = e.data.msg;
     if (m.type === "hello_reply") { leader = !!m.leader; plan = m.plan || []; }
   });
-  const hello = () => toExt({ type: "hello" });
-  hello(); setInterval(hello, 60000);
+  let lastHello = 0;
+  const hello = () => { lastHello = Date.now(); toExt({ type: "hello" }); };
+  hello();
 
   async function pollOnce() {
     if (!leader || !plan.length) return;
@@ -101,9 +104,17 @@
       } catch (e) { due[p.key] = now + 60000; }
     }
   }
-  // timers in a hidden tab get throttled; a Worker's timer is not, so use it as the clock when the page allows it
+  // One clock for everything: send captured data, say hello (keeps the leader choice and the vault's
+  // "logging" status fresh), and poll. Timers in a hidden tab get throttled to once a minute; a Worker's
+  // timer is not, so use it as the clock when the page allows it.
   let ticking = false;
-  const tick = async () => { if (ticking) return; ticking = true; try { await pollOnce(); } finally { ticking = false; } };
+  const tick = async () => {
+    sendQueue();
+    if (Date.now() - lastHello >= 60000) hello();
+    if (ticking) return;
+    ticking = true;
+    try { await pollOnce(); } finally { ticking = false; }
+  };
   try {
     const w = new Worker(URL.createObjectURL(new Blob(["setInterval(()=>postMessage(0),1000)"], { type: "text/javascript" })));
     w.onmessage = tick;

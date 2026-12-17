@@ -8,13 +8,20 @@ import { errMsg, requireMember } from "@/lib/vault/session";
 // {recs: [{stream, t, line, url_key?, src?, status?}], info?}, gzip-compressed
 // when the X-Body-Encoding header says "gzip". An empty recs list is a heartbeat.
 export const maxDuration = 60;
+const MAX_UNZIPPED = 64 * 1024 * 1024;
 
 export async function POST(req: NextRequest) {
   const { member, error } = await requireMember("owner", { allowKey: true });
   if (!member) return error;
   try {
     let buf = Buffer.from(await req.arrayBuffer());
-    if (req.headers.get("x-body-encoding") === "gzip") buf = gunzipSync(buf);
+    if (req.headers.get("x-body-encoding") === "gzip") {
+      try {
+        buf = gunzipSync(buf, { maxOutputLength: MAX_UNZIPPED });
+      } catch {
+        throw new ValidationError(`Body isn't valid gzip, or unzips to more than ${MAX_UNZIPPED / 1024 / 1024} MB.`);
+      }
+    }
     const input = JSON.parse(buf.toString("utf-8"));
     const recs = readRecs(input);
     const r = await storeRecs(recs);

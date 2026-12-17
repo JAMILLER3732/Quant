@@ -26,6 +26,9 @@ export async function GET(req: NextRequest) {
             if (!stream) controller.enqueue(tarHeader(`${day}/${f.stream}.jsonl.gz`, f.bytes, now));
             let written = 0;
             for await (const b of streamBodies(day, f.stream, f.maxId)) {
+              // a row saved while the sizes were being read can land below maxId: leave it out
+              // of the tar rather than overrun the size its header already promised
+              if (!stream && written + b.length > f.bytes) continue;
               controller.enqueue(b);
               written += b.length;
             }

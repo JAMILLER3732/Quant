@@ -28,7 +28,7 @@ const MAX_PENDING = 20000;               // lines kept while the vault is unreac
 let cfg = null;
 const hashes = new Map(), wireLast = new Map();
 let templates = null, studyIds = null;
-let pending = [], sending = false, lastSend = 0, stats = { stored: 0, day: "" };
+let pending = [], sending = false, lastSend = 0, flushTimer = null, stats = null;
 
 async function config() {
   if (cfg) return cfg;
@@ -187,21 +187,33 @@ async function postBatch(c, recs) {
   });
   const j = await res.json().catch(() => ({}));
   if (res.ok) return { ok: true, stored: j.stored || 0 };
-  // 507 = vault storage cap reached: the data can't be kept, so don't retry it
-  return { ok: false, status: res.status, error: j.reason || j.error || "HTTP " + res.status, rest: res.status === 507 ? [] : recs };
+  // 507 = vault storage cap reached, 401/403 = this copy's key was replaced: retrying can't help, so drop it
+  return { ok: false, status: res.status, error: j.reason || j.error || "HTTP " + res.status, rest: [401, 403, 507].includes(res.status) ? [] : recs };
+}
+
+// Send what's waiting at most every SEND_EVERY_MS. A call that comes too early leaves a timer, so the
+// last lines before the tab goes quiet still go out instead of waiting for the next message.
+function later(ms) {
+  if (!flushTimer) flushTimer = setTimeout(() => { flushTimer = null; flush(true); }, Math.max(0, ms));
 }
 
 async function flush(force) {
   const c = await config();
-  if (sending || !c.vault || !c.key) return;
-  if (!force && Date.now() - lastSend < SEND_EVERY_MS) return;
+  if (!c.vault || !c.key) return;
+  if (sending) { if (pending.length) later(SEND_EVERY_MS); return; }
+  const wait = SEND_EVERY_MS - (Date.now() - lastSend);
+  if (!force && wait > 0) { later(wait); return; }
   sending = true; lastSend = Date.now();
   const recs = pending; pending = [];
   try {
     const r = await postBatch(c, recs);
     const day = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+    // kept in session storage so "saved today" survives Chrome restarting this service worker
+    if (!stats) stats = (await chrome.storage.session.get("stats")).stats || { stored: 0, day };
     if (stats.day !== day) stats = { stored: 0, day };
-    if (r.ok) { stats.stored += r.stored; await setStatus({ ok: true, error: null, at: Date.now(), stored: stats.stored }); }
+    if (r.ok) stats.stored += r.stored;
+    await chrome.storage.session.set({ stats });
+    if (r.ok) { await setStatus({ ok: true, error: null, at: Date.now(), stored: stats.stored }); }
     else {
       if (r.rest && r.rest.length) pending = [...r.rest, ...pending].slice(-MAX_PENDING);
       await setStatus({ ok: false, error: r.status === 401 || r.status === 403 ? "the vault refused the key: download the extension again from the Morphe page" : r.error, at: Date.now() });
@@ -209,7 +221,10 @@ async function flush(force) {
   } catch (e) {
     pending = [...recs, ...pending].slice(-MAX_PENDING);
     await setStatus({ ok: false, error: "can't reach the vault (" + String(e.message || e).slice(0, 80) + ")", at: Date.now() });
-  } finally { sending = false; }
+  } finally {
+    sending = false;
+    if (pending.length) later(SEND_EVERY_MS);
+  }
 }
 
 async function postLocal(recs) {
