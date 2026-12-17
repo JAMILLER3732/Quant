@@ -111,7 +111,7 @@ export const RESOURCES: Record<ResourceKey, ResourceDef> = {
     targetType: "dataset",
     titleCol: "name",
     fields: {
-      name: "text", vendor: "text", symbols: "tags", bar_type: "text", resolution: "text", roll_method: "text",
+      name: "text", data_kind: "text", vendor: "text", symbols: "tags", bar_type: "text", resolution: "text", roll_method: "text",
       adjustment: "text", session: "text", timezone: "text", start_date: "date", end_date: "date",
       location: "text", quality_notes: "text", tags: "tags", custom: "json",
     },
@@ -119,9 +119,11 @@ export const RESOURCES: Record<ResourceKey, ResourceDef> = {
     search: ["name", "vendor", "quality_notes", "location"],
     extras: `${AUTHOR},
       (SELECT count(*)::int FROM vault_experiments e WHERE e.dataset_id = t.id) AS experiment_count,
+      (SELECT count(*)::int FROM vault_bars b WHERE b.dataset_id = t.id) + (SELECT count(*)::int FROM vault_records r WHERE r.dataset_id = t.id) AS stored_rows,
       ${COMMENTS("dataset")}`,
     filters: {
       vendor: { col: "vendor", type: "eq" },
+      data_kind: { col: "data_kind", type: "eq" },
       symbol: { col: "symbols", type: "any" },
       tag: { col: "tags", type: "any" },
     },

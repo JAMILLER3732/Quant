@@ -3,7 +3,7 @@ import { sql } from "@/lib/db/client";
 import { requireMember } from "@/lib/vault/session";
 
 export async function GET(req: NextRequest) {
-  const { member, error } = await requireMember();
+  const { member, error } = await requireMember("viewer", { allowKey: true });
   if (!member) return error;
   const q = (req.nextUrl.searchParams.get("q") ?? "").trim();
   if (!q) return NextResponse.json({ results: [] });

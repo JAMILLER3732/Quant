@@ -7,11 +7,20 @@ import { sql } from "@/lib/db/client";
 // migration script uses; every statement in it is IF NOT EXISTS, so it never
 // touches existing data. next.config.ts ships schema.sql with the setup route.
 
+const TABLES = [
+  "vault_members", "vault_invites", "vault_config", "vault_strategies", "vault_entries",
+  "vault_datasets", "vault_experiments", "vault_comments", "vault_activity", "vault_api_keys", "vault_bars", "vault_records",
+];
+
 let ready: Promise<void> | null = null;
 
 async function run() {
-  const [{ t }] = await sql()`SELECT to_regclass('public.vault_members')::text AS t`;
-  if (t) return;
+  // Run the schema if any vault table is missing (fresh database, or a table
+  // added in a later version).
+  const [{ missing }] = await sql()`
+    SELECT count(*)::int AS missing FROM unnest(${TABLES}::text[]) AS t(name)
+    WHERE to_regclass('public.' || t.name) IS NULL`;
+  if (!missing) return;
   const schema = await readFile(path.join(process.cwd(), "src", "lib", "db", "schema.sql"), "utf-8");
   await sql().unsafe(schema);
 }

@@ -33,13 +33,17 @@ export function LineChart({
   drawdown,
   xLabel = "trade #",
   zeroLine = true,
+  price = false,
 }: {
   series: Series[];
   height?: number;
   drawdown?: number[];
   xLabel?: string;
   zeroLine?: boolean;
+  /** Values are prices: show them in full instead of as money / compact. */
+  price?: boolean;
 }) {
+  const priceFmt = (v: number) => v.toLocaleString("en-US", { maximumFractionDigits: 2 });
   const { fmt } = useVault();
   const ref = useRef<SVGSVGElement>(null);
   const [hover, setHover] = useState<number | null>(null);
@@ -75,7 +79,7 @@ export function LineChart({
           <g key={t}>
             <line x1={pad.l} x2={W - pad.r} y1={y(t)} y2={y(t)} stroke="var(--v-border)" strokeDasharray={t === 0 ? undefined : "2 4"} />
             <text x={pad.l - 6} y={y(t) + 3} textAnchor="end" fontSize="10" fill="var(--v-muted)">
-              {compact(t)}
+              {price ? priceFmt(t) : compact(t)}
             </text>
           </g>
         ))}
@@ -121,7 +125,7 @@ export function LineChart({
               <div key={s.name} className="flex items-center gap-2">
                 <span className="inline-block h-2 w-2" style={{ background: s.color }} />
                 <span className="max-w-[16ch] truncate">{s.name}</span>
-                <span className="ml-auto tabular-nums text-v-num">{fmt.money(s.values[hover])}</span>
+                <span className="ml-auto tabular-nums text-v-num">{price ? priceFmt(s.values[hover]) : fmt.money(s.values[hover])}</span>
               </div>
             ) : null
           )}

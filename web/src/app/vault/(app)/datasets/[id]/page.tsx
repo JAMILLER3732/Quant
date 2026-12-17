@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { api, emitChange, useFetch, useTabTitle } from "@/lib/vault/client";
 import type { Dataset, Experiment } from "@/lib/vault/types";
+import DatasetData from "@/components/vault/DatasetData";
 import DatasetForm from "@/components/vault/forms/DatasetForm";
 import Markdown from "@/components/vault/Markdown";
 import { Comments, CustomFieldsView } from "@/components/vault/parts";
@@ -67,6 +68,7 @@ export default function DatasetPage() {
         <Panel file="dataset.yaml" bodyClass="py-2">
           <CodeLines lines={[
             y("name", <S>{d.name}</S>),
+            y("data_kind", <S>{d.data_kind ?? "ohlcv"}</S>),
             y("vendor", sv(d.vendor)),
             y("symbols", <span>[{d.symbols.map((s, i) => <span key={s}>{i > 0 && ", "}<S>{s}</S></span>)}]</span>),
             y("bar_type", sv(d.bar_type)),
@@ -84,6 +86,7 @@ export default function DatasetPage() {
         </Panel>
         <Panel file="DATA_QUALITY.md"><Markdown>{d.quality_notes}</Markdown></Panel>
       </div>
+      <DatasetData d={d} />
       <Panel title={`experiments using this dataset (${exps.data?.items.length ?? d.experiment_count})`} className="mt-4">
         {!exps.data?.items.length ? <div className="text-xs text-v-cmt">{lang.comment} none yet</div> : exps.data.items.map((e) => (
           <Link key={e.id} href={`/vault/experiments/${e.id}`} className="flex items-center gap-2 py-0.5 text-xs hover:text-v-accent">

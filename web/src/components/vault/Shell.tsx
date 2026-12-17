@@ -26,6 +26,7 @@ const NAV: NavItem[] = [
   { href: "/vault/activity", icon: "⎇", label: "Activity", file: "git.log", key: "l" },
   { href: "/vault/team", icon: "☺", label: "Team", file: "team.toml", key: "t" },
   { href: "/vault/settings", icon: "⚙", label: "Settings", file: "settings.json", key: "," },
+  { href: "/vault/docs", icon: "?", label: "Docs & API", file: "docs.md", key: "h" },
   { href: "/vault/workspace", icon: "⛭", label: "Workspace", file: "workspace.config", key: "w", admin: true },
 ];
 
@@ -376,6 +377,7 @@ function Explorer() {
       <TreeRow pathname={pathname} depth={0} icon="⎇" label="git.log" href="/vault/activity" />
       <TreeRow pathname={pathname} depth={0} icon="☺" label="team.toml" href="/vault/team" />
       <TreeRow pathname={pathname} depth={0} icon="⚙" label="settings.json" href="/vault/settings" />
+      <TreeRow pathname={pathname} depth={0} icon="?" label="docs.md" href="/vault/docs" />
       <div className="mt-4 px-3 pb-1 text-[10px] font-semibold uppercase tracking-widest text-v-muted">Quick new</div>
       <div className="grid grid-cols-2 gap-1 px-3">
         {[
@@ -542,7 +544,7 @@ function Help({ onClose }: { onClose: () => void }) {
     ["⌘K / Ctrl+K  or  /", "command palette & search"],
     ["⌘⇧P", "commands only (themes, toggles…)"],
     ["⌘B", "toggle explorer sidebar"],
-    ["g d / p / s / j / e / a / i / l / t / ,", "go to dashboard / pipeline / strategies / journal / experiments / datasets / instruments / log / team / settings"],
+    ["g d / p / s / j / e / a / i / l / t / , / h", "go to dashboard / pipeline / strategies / journal / experiments / datasets / instruments / log / team / settings / docs"],
     ["n s / n j / n e / n a", "new strategy / entry / experiment / dataset"],
     ["⌘S (in editors)", "save"],
     ["j / k", "move between rows (enable Vim nav in settings)"],

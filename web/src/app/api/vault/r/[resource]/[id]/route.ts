@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { atLeast, errMsg, logActivity, requireMember } from "@/lib/vault/session";
+import { atLeast, errMsg, logActivity, requireMember, viaSuffix } from "@/lib/vault/session";
 import { deleteRecord, getRecord, isResource, recordOwner, RESOURCES, updateRecord, ValidationError } from "@/lib/vault/resources";
 
 type Ctx = { params: Promise<{ resource: string; id: string }> };
 
 export async function GET(_req: NextRequest, { params }: Ctx) {
-  const { member, error } = await requireMember();
+  const { member, error } = await requireMember("viewer", { allowKey: true });
   if (!member) return error;
   const { resource, id } = await params;
   if (!isResource(resource)) return NextResponse.json({ error: "Unknown resource." }, { status: 404 });
@@ -15,7 +15,7 @@ export async function GET(_req: NextRequest, { params }: Ctx) {
 }
 
 export async function PATCH(req: NextRequest, { params }: Ctx) {
-  const { member, error } = await requireMember("member");
+  const { member, error } = await requireMember("member", { allowKey: true });
   if (!member) return error;
   const { resource, id } = await params;
   if (!isResource(resource)) return NextResponse.json({ error: "Unknown resource." }, { status: 404 });
@@ -37,7 +37,7 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
     if ("version" in body && body.version !== before.version) changes.push(`bumped “${title}” to ${body.version}`);
     const isPrivate = resource === "entries" && item?.visibility === "private";
     if (!isPrivate && !body._silent)
-      await logActivity(member.id, changes.length ? "transition" : "update", def.targetType, numId, changes.join("; ") || `edited ${def.targetType} “${title}”`);
+      await logActivity(member.id, changes.length ? "transition" : "update", def.targetType, numId, (changes.join("; ") || `edited ${def.targetType} “${title}”`) + viaSuffix(member));
     return NextResponse.json({ item });
   } catch (e) {
     const status = e instanceof ValidationError ? 422 : 500;

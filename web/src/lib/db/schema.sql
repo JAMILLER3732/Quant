@@ -188,3 +188,48 @@ CREATE INDEX IF NOT EXISTS idx_vault_entries_created ON vault_entries (created_a
 CREATE INDEX IF NOT EXISTS idx_vault_experiments_strategy ON vault_experiments (strategy_id);
 CREATE INDEX IF NOT EXISTS idx_vault_comments_target ON vault_comments (target_type, target_id);
 CREATE INDEX IF NOT EXISTS idx_vault_activity_created ON vault_activity (created_at DESC);
+
+-- Personal API keys: let a member's own tools (e.g. Claude Code) add research
+-- without their password. Only a SHA-256 hash of each key is stored.
+CREATE TABLE IF NOT EXISTS vault_api_keys (
+  id            SERIAL PRIMARY KEY,
+  member_id     INTEGER NOT NULL REFERENCES vault_members(id) ON DELETE CASCADE,
+  name          TEXT NOT NULL,
+  prefix        TEXT NOT NULL,
+  key_hash      TEXT NOT NULL UNIQUE,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  last_used_at  TIMESTAMPTZ,
+  revoked_at    TIMESTAMPTZ
+);
+
+CREATE INDEX IF NOT EXISTS idx_vault_api_keys_member ON vault_api_keys (member_id);
+
+-- Market data: OHLCV bars stored under a dataset. One row per (dataset,
+-- symbol, bar time); re-uploading the same bars overwrites them.
+CREATE TABLE IF NOT EXISTS vault_bars (
+  dataset_id INTEGER NOT NULL REFERENCES vault_datasets(id) ON DELETE CASCADE,
+  symbol     TEXT NOT NULL,
+  ts         TIMESTAMPTZ NOT NULL,
+  open       DOUBLE PRECISION NOT NULL,
+  high       DOUBLE PRECISION NOT NULL,
+  low        DOUBLE PRECISION NOT NULL,
+  close      DOUBLE PRECISION NOT NULL,
+  volume     DOUBLE PRECISION,
+  PRIMARY KEY (dataset_id, symbol, ts)
+);
+
+-- What kind of market data a dataset holds (ohlcv, trades, tbbo, mbp-1,
+-- mbp-10, mbo, other). Added after the first release, hence ALTER.
+ALTER TABLE vault_datasets ADD COLUMN IF NOT EXISTS data_kind TEXT NOT NULL DEFAULT 'ohlcv';
+
+-- Event-level market data that is not bars: tick trades, quotes, order book
+-- (MBP) and market-by-order (MBO) messages, or anything else with a timestamp.
+-- Each record keeps its fields as JSON; seq orders records that share a time.
+CREATE TABLE IF NOT EXISTS vault_records (
+  dataset_id INTEGER NOT NULL REFERENCES vault_datasets(id) ON DELETE CASCADE,
+  symbol     TEXT NOT NULL,
+  ts         TIMESTAMPTZ NOT NULL,
+  seq        BIGINT NOT NULL DEFAULT 0,
+  data       JSONB NOT NULL,
+  PRIMARY KEY (dataset_id, symbol, ts, seq)
+);

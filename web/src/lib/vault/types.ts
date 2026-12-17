@@ -94,7 +94,9 @@ export type Dataset = Base & {
   end_date: string | null;
   location: string;
   quality_notes: string;
+  data_kind: string;
   experiment_count: number;
+  stored_rows: number;
 };
 
 export type MemberLite = {

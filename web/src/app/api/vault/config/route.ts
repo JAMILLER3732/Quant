@@ -3,7 +3,7 @@ import { getConfig, saveConfig } from "@/lib/vault/store";
 import { errMsg, logActivity, requireMember } from "@/lib/vault/session";
 
 export async function GET() {
-  const { member, error } = await requireMember();
+  const { member, error } = await requireMember("viewer", { allowKey: true });
   if (!member) return error;
   return NextResponse.json({ config: await getConfig() });
 }

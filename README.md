@@ -226,6 +226,31 @@ command palette, status bar with CME Globex session and NY/CHI/UTC clocks.
   `[[exp:12]]`, `[[entry:7]]`, `[[data:3]]`) and private drafts.
 - **Datasets** (vendor, roll method, adjustment, session, quality notes) and an
   **instruments** sheet with tick-value, position-size and break-even tools.
+- **Market data** stored inside datasets and shared with the whole team: OHLCV
+  bars, or event records (tick trades, quotes, MBP-1/MBP-10, MBO, statistics,
+  anything time-stamped; every field kept). Upload CSV in the browser (large
+  files are chunked), preview a price chart, and download any symbol as CSV.
+  Tables `vault_bars` and `vault_records`; `/api/vault/storage` reports usage
+  against `VAULT_STORAGE_LIMIT_GB` (default 0.5).
+
+**Claude and other AI assistants**
+
+Each member creates personal API keys (`vk_…`, stored hashed) under
+Settings → API keys & Claude. A key acts as its member and can be revoked.
+With it:
+
+- **Claude Code** connects to the MCP server at `/api/vault/mcp` with one
+  command (`claude mcp add --transport http vault <site>/api/vault/mcp --header
+  "Authorization: Bearer vk_…"`). Tools: overview, guide, list/get/create
+  strategies, upload backtests (metrics computed from the trades), list
+  experiments, journal notes, list/create datasets, upload/read bars and
+  records. Uploads without a dataset are filed automatically under the
+  convention `ROOT · kind [resolution] · Vendor`.
+- **REST**: the same key works on `/api/vault/r/*`, `/search`, `/config`,
+  `/storage` and `/datasets/{id}/bars|records`. Deletes and key/member
+  management stay website-only.
+- **Docs**: `/vault/docs` (plain-English guide plus API reference) and
+  `/api/vault/docs`, the same reference as public Markdown any AI can read.
 
 **Customization**
 

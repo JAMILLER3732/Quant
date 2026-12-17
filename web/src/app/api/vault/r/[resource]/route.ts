@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createRecord, isResource, listRecords, RESOURCES, ValidationError } from "@/lib/vault/resources";
-import { errMsg, logActivity, requireMember } from "@/lib/vault/session";
+import { errMsg, logActivity, requireMember, viaSuffix } from "@/lib/vault/session";
 
 type Ctx = { params: Promise<{ resource: string }> };
 
 export async function GET(req: NextRequest, { params }: Ctx) {
-  const { member, error } = await requireMember();
+  const { member, error } = await requireMember("viewer", { allowKey: true });
   if (!member) return error;
   const { resource } = await params;
   if (!isResource(resource)) return NextResponse.json({ error: "Unknown resource." }, { status: 404 });
@@ -33,7 +33,7 @@ export async function GET(req: NextRequest, { params }: Ctx) {
 }
 
 export async function POST(req: NextRequest, { params }: Ctx) {
-  const { member, error } = await requireMember("member");
+  const { member, error } = await requireMember("member", { allowKey: true });
   if (!member) return error;
   const { resource } = await params;
   if (!isResource(resource)) return NextResponse.json({ error: "Unknown resource." }, { status: 404 });
@@ -44,7 +44,7 @@ export async function POST(req: NextRequest, { params }: Ctx) {
     const def = RESOURCES[resource];
     const title = item ? String(item[def.titleCol]) : "";
     if (!(resource === "entries" && item?.visibility === "private"))
-      await logActivity(member.id, "create", def.targetType, item?.id ?? null, `created ${def.targetType} “${title}”`);
+      await logActivity(member.id, "create", def.targetType, item?.id ?? null, `created ${def.targetType} “${title}”${viaSuffix(member)}`);
     return NextResponse.json({ item }, { status: 201 });
   } catch (e) {
     const status = e instanceof ValidationError ? 422 : 500;

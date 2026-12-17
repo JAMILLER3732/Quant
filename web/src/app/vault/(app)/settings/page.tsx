@@ -6,6 +6,7 @@ import { api, useTabTitle } from "@/lib/vault/client";
 import { caseName, fileName, LANGS, pascal } from "@/lib/vault/lang";
 import { DASHBOARD_WIDGETS, DEFAULT_PREFS, type Prefs } from "@/lib/vault/prefs";
 import { COLOR_KEYS, FONTS, THEMES, themeById } from "@/lib/vault/themes";
+import ApiKeysPanel from "@/components/vault/ApiKeysPanel";
 import { LivePreview } from "@/components/vault/CodeView";
 import { useVault } from "@/components/vault/VaultContext";
 import { Btn, Field, Input, K, PageHeader, Panel, Select, T, TabBar, Textarea, Toggle } from "@/components/vault/ui";
@@ -36,7 +37,7 @@ function Row({ label, desc, children }: { label: string; desc?: string; children
   );
 }
 
-type TabId = "appearance" | "editor" | "layout" | "dashboard" | "formats" | "profile" | "security" | "json";
+type TabId = "appearance" | "editor" | "layout" | "dashboard" | "formats" | "profile" | "security" | "keys" | "json";
 
 export default function SettingsPage() {
   useTabTitle("settings.json");
@@ -68,6 +69,7 @@ export default function SettingsPage() {
           { id: "formats", label: "formats" },
           { id: "profile", label: "profile" },
           { id: "security", label: "security" },
+          { id: "keys", label: "API keys & Claude" },
           { id: "json", label: "{ } raw json" },
         ]}
       />
@@ -262,6 +264,7 @@ export default function SettingsPage() {
           </Panel>
         )}
 
+        {tab === "keys" && <ApiKeysPanel />}
         {tab === "security" && (
           <div className="grid gap-v lg:grid-cols-2">
             <Panel title="passwd">

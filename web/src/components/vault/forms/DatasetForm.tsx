@@ -5,14 +5,15 @@ import type { Dataset } from "@/lib/vault/types";
 import MarkdownEditor from "../MarkdownEditor";
 import { CustomFieldsForm, missingRequired } from "../parts";
 import { useVault } from "../VaultContext";
-import { Btn, Combo, Field, Input, Panel, TagInput, useSay } from "../ui";
+import { DATA_KINDS } from "@/lib/vault/barsparse";
+import { Btn, Combo, Field, Input, Panel, Select, TagInput, useSay } from "../ui";
 
 export type DatasetDraft = Partial<Dataset>;
 
 export default function DatasetForm({ initial, onSubmit, onCancel, submitLabel = "save" }: { initial: DatasetDraft; onSubmit: (d: DatasetDraft) => Promise<void>; onCancel?: () => void; submitLabel?: string }) {
   const { config, toast } = useVault();
   const say = useSay();
-  const [d, setD] = useState<DatasetDraft>({ name: "", vendor: "", symbols: [], bar_type: "", resolution: "", roll_method: "", adjustment: "", session: "", timezone: "America/Chicago", location: "", quality_notes: "", tags: [], custom: {}, ...initial });
+  const [d, setD] = useState<DatasetDraft>({ name: "", data_kind: "ohlcv", vendor: "", symbols: [], bar_type: "", resolution: "", roll_method: "", adjustment: "", session: "", timezone: "America/Chicago", location: "", quality_notes: "", tags: [], custom: {}, ...initial });
   const [busy, setBusy] = useState(false);
   const set = <K extends keyof DatasetDraft>(k: K, v: DatasetDraft[K]) => setD((x) => ({ ...x, [k]: v }));
   const submit = async () => {
@@ -32,6 +33,9 @@ export default function DatasetForm({ initial, onSubmit, onCancel, submitLabel =
     <div className="space-y-4">
       <Panel title="dataset spec">
         <div className="grid gap-v md:grid-cols-6">
+          <Field label="data_kind" type="enum" className="md:col-span-2" hint={DATA_KINDS.find((k) => k.id === d.data_kind)?.desc}>
+            <Select value={d.data_kind ?? "ohlcv"} onChange={(v) => set("data_kind", v)} options={DATA_KINDS.map((k) => ({ value: k.id, label: k.label }))} />
+          </Field>
           <Field label="name" type="str" className="md:col-span-4"><Input value={d.name} onChange={(e) => set("name", e.target.value)} placeholder="ES 1-min RTH back-adjusted 2010–2024" autoFocus /></Field>
           <Field label="vendor" type="str" className="md:col-span-2"><Combo id="ds-vendor" value={d.vendor ?? ""} onChange={(v) => set("vendor", v)} options={config.vendors} /></Field>
           <Field label="symbols" type="list[Symbol]" className="md:col-span-3"><TagInput value={d.symbols ?? []} onChange={(v) => set("symbols", v.map((x) => x.toUpperCase()))} suggestions={config.instruments.map((i) => i.symbol)} /></Field>

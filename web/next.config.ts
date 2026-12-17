@@ -1,10 +1,11 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  // The vault setup route creates the database tables from schema.sql on
-  // first run; make sure that file is deployed with it.
+  // Vault routes create missing database tables from schema.sql on first use
+  // (lib/vault/bootstrap.ts); make sure that file is deployed with them.
   outputFileTracingIncludes: {
-    "/api/vault/auth/setup": ["./src/lib/db/schema.sql"],
+    "/api/vault/**/*": ["./src/lib/db/schema.sql"],
+    "/vault/**/*": ["./src/lib/db/schema.sql"],
   },
 };
 
