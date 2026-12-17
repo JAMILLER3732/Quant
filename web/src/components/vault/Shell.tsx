@@ -13,7 +13,7 @@ import type { Strategy } from "@/lib/vault/types";
 import { useVault } from "./VaultContext";
 import { Avatar, Kbd } from "./ui";
 
-type NavItem = { href: string; icon: string; label: string; file: string; key: string; admin?: boolean };
+type NavItem = { href: string; icon: string; label: string; file: string; key: string; admin?: boolean; owner?: boolean };
 
 const NAV: NavItem[] = [
   { href: "/vault", icon: "⌂", label: "Dashboard", file: "README.md", key: "d" },
@@ -28,7 +28,13 @@ const NAV: NavItem[] = [
   { href: "/vault/settings", icon: "⚙", label: "Settings", file: "settings.json", key: "," },
   { href: "/vault/docs", icon: "?", label: "Docs & API", file: "docs.md", key: "h" },
   { href: "/vault/workspace", icon: "⛭", label: "Workspace", file: "workspace.config", key: "w", admin: true },
+  { href: "/vault/morphe", icon: "◉", label: "Morphe log", file: "morphe.log", key: "m", owner: true },
 ];
+
+/** Admin pages for admins; owner-only pages (the private Morphe log) for the owner alone. */
+function canSee(n: NavItem, isAdmin: boolean, isOwner: boolean) {
+  return n.owner ? isOwner : !n.admin || isAdmin;
+}
 
 type Tab = { href: string; title: string };
 
@@ -156,7 +162,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     setMobileNav(false);
   }
 
-  const navItems = NAV.filter((n) => !n.admin || isAdmin);
+  const navItems = NAV.filter((n) => canSee(n, isAdmin, me.role === "owner"));
   const active = (href: string) => (href === "/vault" ? pathname === "/vault" : pathname.startsWith(href));
   const crumbs = pathname.split("/").filter(Boolean);
 
@@ -441,7 +447,8 @@ function StatusBar({ onPalette }: { onPalette: (seed: string) => void }) {
 type Cmd = { id: string; label: string; hint?: string; run: () => void };
 
 function Palette({ seed, onClose }: { seed: string; onClose: () => void }) {
-  const { setPrefs, prefs, isAdmin } = useVault();
+  const { setPrefs, prefs, isAdmin, me } = useVault();
+  const isOwner = me.role === "owner";
   const router = useRouter();
   const [q, setQ] = useState(seed);
   const [sel, setSel] = useState(0);
@@ -461,7 +468,7 @@ function Palette({ seed, onClose }: { seed: string; onClose: () => void }) {
   const go = useCallback((href: string) => () => { router.push(href); onClose(); }, [router, onClose]);
   const commands: Cmd[] = useMemo(
     () => [
-      ...NAV.filter((n) => !n.admin || isAdmin).map((n) => ({ id: `nav:${n.href}`, label: `Go to ${n.label}`, hint: `g ${n.key}`, run: go(n.href) })),
+      ...NAV.filter((n) => canSee(n, isAdmin, isOwner)).map((n) => ({ id: `nav:${n.href}`, label: `Go to ${n.label}`, hint: `g ${n.key}`, run: go(n.href) })),
       { id: "new:strategy", label: "New strategy", hint: "n s", run: go("/vault/strategies/new") },
       { id: "new:entry", label: "New journal entry", hint: "n j", run: go("/vault/journal/new") },
       { id: "new:experiment", label: "Log experiment / backtest", hint: "n e", run: go("/vault/experiments/new") },
@@ -484,7 +491,7 @@ function Palette({ seed, onClose }: { seed: string; onClose: () => void }) {
       { id: "font:-", label: "font size: decrease", run: () => setPrefs({ fontSize: Math.max(10, prefs.fontSize - 1) }) },
       { id: "export", label: "Export vault as JSON", run: () => { window.location.assign(new URL("/api/vault/export", window.location.origin).href); onClose(); } },
     ],
-    [go, isAdmin, prefs, setPrefs, onClose]
+    [go, isAdmin, isOwner, prefs, setPrefs, onClose]
   );
 
   const isCmd = q.startsWith(">");

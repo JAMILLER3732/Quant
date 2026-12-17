@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Chrome extension sources, served as files by the Morphe log download
+    "morphe-extension/**",
   ]),
 ]);
 

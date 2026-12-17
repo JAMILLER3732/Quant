@@ -6,6 +6,8 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/api/vault/**/*": ["./src/lib/db/schema.sql"],
     "/vault/**/*": ["./src/lib/db/schema.sql"],
+    // the Morphe log page's download builds the extension from these files
+    "/api/vault/morphe/extension": ["./morphe-extension/**/*"],
   },
 };
 

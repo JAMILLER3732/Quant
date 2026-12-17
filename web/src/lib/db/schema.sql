@@ -233,3 +233,38 @@ CREATE TABLE IF NOT EXISTS vault_records (
   data       JSONB NOT NULL,
   PRIMARY KEY (dataset_id, symbol, ts, seq)
 );
+
+-- Morphe logger (owner only): snapshots the owner's own Morphe tab sends in
+-- through the browser extension in web/morphe-extension. Each row is one JSON
+-- line, gzip-compressed, so a day's rows for one stream concatenate into a
+-- valid .jsonl.gz file. day is the US/Eastern date the row arrived.
+CREATE TABLE IF NOT EXISTS vault_morphe_log (
+  id       BIGSERIAL PRIMARY KEY,
+  day      DATE NOT NULL DEFAULT ((now() AT TIME ZONE 'America/New_York')::date),
+  stream   TEXT NOT NULL,
+  url_key  TEXT,
+  src      TEXT,
+  status   INTEGER,
+  t        TIMESTAMPTZ NOT NULL,
+  bytes    INTEGER NOT NULL,
+  body     BYTEA NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_vault_morphe_log_day ON vault_morphe_log (day, stream, id);
+
+-- Running totals per day and stream, so the page and the size cap never scan the log.
+CREATE TABLE IF NOT EXISTS vault_morphe_days (
+  day      DATE NOT NULL,
+  stream   TEXT NOT NULL,
+  rows     BIGINT NOT NULL DEFAULT 0,
+  bytes    BIGINT NOT NULL DEFAULT 0,
+  first_t  TIMESTAMPTZ,
+  last_t   TIMESTAMPTZ,
+  PRIMARY KEY (day, stream)
+);
+
+-- One row: when the extension last checked in, and what it reported.
+CREATE TABLE IF NOT EXISTS vault_morphe_state (
+  id         INTEGER PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+  last_seen  TIMESTAMPTZ,
+  info       JSONB NOT NULL DEFAULT '{}'::jsonb
+);
