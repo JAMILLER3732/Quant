@@ -9,6 +9,7 @@ async function render() {
   out.className = "";
   out.replaceChildren(
     line("Vault: " + (s.ok ? "connected" : s.error || "waiting for a Morphe tab"), s.ok ? "ok" : s.error ? "err" : "muted"),
+    line(s.seen ? `Morphe tab: data seen ${ago(s.seen)} (${s.captured || 0} responses)` : "Morphe tab: nothing seen yet. Open or reload it.", s.seen ? "muted" : "err"),
     line(`last send ${ago(s.at)} · saved today ${s.stored || 0} · polling ${s.planSize || 0} views`, "muted"),
   );
 }

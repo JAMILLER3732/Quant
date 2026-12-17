@@ -143,6 +143,9 @@ export async function summary() {
     keep_days: KEEP_DAYS(),
     max_bytes: MAX_BYTES(),
     log_bytes: await logBytes(),
+    // a Vercel preview is usually behind Vercel's login, which stops the extension unless the bypass secret exists
+    preview: process.env.VERCEL_ENV === "preview",
+    bypass_ready: !!process.env.VERCEL_AUTOMATION_BYPASS_SECRET,
   };
 }
 

@@ -28,6 +28,7 @@ const MAX_PENDING = 20000;               // lines kept while the vault is unreac
 let cfg = null;
 const hashes = new Map(), wireLast = new Map();
 let templates = null, studyIds = null;
+let captured = 0;
 let pending = [], sending = false, lastSend = 0, flushTimer = null, stats = null;
 
 async function config() {
@@ -111,6 +112,8 @@ function noteCatalog(body) {
 
 async function ingest(recs) {
   await loadState();
+  captured += recs.length;
+  setStatus({ seen: Date.now(), captured });
   for (const r of recs) {
     const url = r.url || "";
     let path;
@@ -180,13 +183,16 @@ async function postBatch(c, recs) {
     return postBatch(c, recs.slice(mid));
   }
   if (body.length > MAX_REQ_BYTES) return { ok: true, stored: 0 }; // one snapshot too big to send: drop it
-  const res = await fetch(c.vault + "/api/vault/morphe/ingest", {
-    method: "POST",
-    headers: { Authorization: "Bearer " + c.key, "Content-Type": "application/octet-stream", "X-Body-Encoding": "gzip" },
-    body,
-  });
-  const j = await res.json().catch(() => ({}));
-  if (res.ok) return { ok: true, stored: j.stored || 0 };
+  const headers = { Authorization: "Bearer " + c.key, "Content-Type": "application/octet-stream", "X-Body-Encoding": "gzip" };
+  // Vercel preview addresses sit behind Vercel's login. The bypass secret (when the project has one) gets past it;
+  // otherwise sending this browser's Vercel login cookie does, if you're signed in to Vercel in Chrome.
+  if (c.bypass) headers["x-vercel-protection-bypass"] = c.bypass;
+  const res = await fetch(c.vault + "/api/vault/morphe/ingest", { method: "POST", headers, body, credentials: "include" });
+  const isJson = (res.headers.get("content-type") || "").includes("application/json");
+  const j = isJson ? await res.json().catch(() => ({})) : {};
+  if (res.ok && isJson) return { ok: true, stored: j.stored || 0 };
+  // Not the vault answering (Vercel's login page, or a redirect to it): keep the data and say what's wrong.
+  if (!isJson) return { ok: false, status: res.status, blocked: true, error: "Vercel is blocking the extension before it reaches the vault (deployment protection). See the Morphe log page for the fix.", rest: recs };
   // 507 = vault storage cap reached, 401/403 = this copy's key was replaced: retrying can't help, so drop it
   return { ok: false, status: res.status, error: j.reason || j.error || "HTTP " + res.status, rest: [401, 403, 507].includes(res.status) ? [] : recs };
 }
@@ -216,7 +222,7 @@ async function flush(force) {
     if (r.ok) { await setStatus({ ok: true, error: null, at: Date.now(), stored: stats.stored }); }
     else {
       if (r.rest && r.rest.length) pending = [...r.rest, ...pending].slice(-MAX_PENDING);
-      await setStatus({ ok: false, error: r.status === 401 || r.status === 403 ? "the vault refused the key: download the extension again from the Morphe page" : r.error, at: Date.now() });
+      await setStatus({ ok: false, error: !r.blocked && (r.status === 401 || r.status === 403) ? "the vault refused the key: download the extension again from the Morphe page" : r.error, at: Date.now() });
     }
   } catch (e) {
     pending = [...recs, ...pending].slice(-MAX_PENDING);
