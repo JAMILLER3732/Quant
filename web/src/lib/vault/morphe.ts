@@ -168,9 +168,10 @@ export async function* streamBodies(day: string, stream: string, maxId: number):
 }
 
 export async function dayFiles(day: string, only?: string) {
-  const rows = await sql()`
+  const db = sql();
+  const rows = await db`
     SELECT stream, sum(bytes)::bigint AS bytes, max(id)::bigint AS max_id FROM vault_morphe_log
-    WHERE day = ${day}::date ${only ? sql`AND stream = ${only}` : sql``}
+    WHERE day = ${day}::date ${only ? db`AND stream = ${only}` : db``}
     GROUP BY stream ORDER BY stream`;
   return rows.map((r) => ({ stream: r.stream as string, bytes: Number(r.bytes), maxId: Number(r.max_id) }));
 }
