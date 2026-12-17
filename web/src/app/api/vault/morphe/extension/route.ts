@@ -29,7 +29,10 @@ export async function POST(req: NextRequest) {
       if (f === "manifest.json") text = text.replace("__VAULT_ORIGIN__", origin);
       entries.push({ name: `morphe-logger/${f}`, data: Buffer.from(text, "utf-8") });
     }
-    entries.push({ name: "morphe-logger/config.json", data: Buffer.from(JSON.stringify({ vault: origin, key }, null, 1), "utf-8") });
+    // On a Vercel preview, Vercel's own login sits in front of the site. When the project has "Protection Bypass
+    // for Automation" switched on, Vercel provides this secret, and the extension sends it to get past that login.
+    const bypass = process.env.VERCEL_AUTOMATION_BYPASS_SECRET || undefined;
+    entries.push({ name: "morphe-logger/config.json", data: Buffer.from(JSON.stringify({ vault: origin, key, bypass }, null, 1), "utf-8") });
     return new NextResponse(new Uint8Array(zip(entries)), {
       headers: {
         "Content-Type": "application/zip",

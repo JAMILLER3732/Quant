@@ -15,6 +15,8 @@ type Summary = {
   keep_days: number;
   max_bytes: number;
   log_bytes: number;
+  preview: boolean;
+  bypass_ready: boolean;
 };
 
 // Private to the workspace owner: the Morphe tab's data, sent by the browser extension.
@@ -105,6 +107,22 @@ export default function MorphePage() {
             <Stat label="Stored" value={`${fmtBytes(data.log_bytes)} / ${fmtBytes(data.max_bytes)}`} tone={data.log_bytes > data.max_bytes * 0.85 ? "warn" : undefined} />
             <Stat label="Days kept" value={data.keep_days} />
           </div>
+
+          {data.preview && !live && (
+            <div className="mb-4 rounded border border-v-warn/50 bg-v-warn/10 p-3 text-xs leading-relaxed">
+              <b>This is a Vercel preview address.</b> Vercel puts its own login in front of previews, and that login can stop
+              the extension before its data reaches this page.{" "}
+              {data.bypass_ready ? (
+                <>This project has the bypass secret set up, so download the extension again and reload the Morphe tab.</>
+              ) : (
+                <>
+                  To let it through: in Vercel, open this project&apos;s <b>Settings → Deployment Protection</b>, turn on{" "}
+                  <b>Protection Bypass for Automation</b>, redeploy, then download the extension again. Or use the live site
+                  once this version is published there, where Vercel&apos;s login doesn&apos;t apply.
+                </>
+              )}
+            </div>
+          )}
 
           {refused && (
             <div className="mb-4">
