@@ -55,13 +55,15 @@ that matters (see Roadmap).
 ### `web/src` layout
 
 ```
-app/lab/page.tsx           the Quant Lab flow: upload -> map -> select method -> results
+app/(site)/lab/page.tsx    the Quant Lab flow: upload -> map -> select method -> results
 components/lab/            FileUpload, DataPreviewTable, QualityReportPanel,
                             ColumnMapper, MethodPicker, MethodInfoPanel,
                             ParamsForm, ResultsView, PlotlyChart
 lib/api.ts                 typed API client
 lib/roles.ts                column-role list (mirrors engine's ROLES)
 lib/csv.ts                  client-side CSV export helper
+app/vault/, api/vault/     Research Vault (invite-only research log, see below)
+components/vault/, lib/vault/
 ```
 
 ## Implemented methods
@@ -201,3 +203,88 @@ See the original product spec for full detail on each phase.
   `postgres` package — works with Neon, Supabase, or otherwise.
 - Local setup: add `POSTGRES_URL` and `ADMIN_PASSWORD` to `web/.env.local`,
   then `npm run db:migrate` once to create the schema.
+
+## Research Vault (`/vault`)
+
+An invite-only workspace for a small team to log futures-algo research as it
+moves through a pipeline. Styled as a code editor: explorer tree, tabs,
+command palette, status bar with CME Globex session and NY/CHI/UTC clocks.
+
+**What you can log**
+
+- **Strategies** move through a configurable pipeline (Idea → Research → Data
+  → Features → Backtest → Walk-Forward/OOS → Paper → Live → Retired), each
+  stage with gate checklists. Includes a drag-and-drop kanban board, hypothesis,
+  entry/exit/risk logic, params, instruments, journal, discussion and history.
+- **Experiments**: backtest, walk-forward, Monte Carlo and paper runs, with
+  metrics, params and a trade log (paste or import CSV). Computes Sharpe,
+  Sortino, profit factor, drawdown, CAGR, Calmar and t-stat, with an
+  equity/drawdown chart, monthly heatmap, long/short split, bootstrap Monte
+  Carlo robustness, and side-by-side comparison.
+- **Journal** entries (notes, hypotheses, post-mortems, market observations,
+  …) in Markdown with templates, cross-links (`[[strategy:slug]]`,
+  `[[exp:12]]`, `[[entry:7]]`, `[[data:3]]`) and private drafts.
+- **Datasets** (vendor, roll method, adjustment, session, quality notes) and an
+  **instruments** sheet with tick-value, position-size and break-even tools.
+- **Market data** stored inside datasets and shared with the whole team: OHLCV
+  bars, or event records (tick trades, quotes, MBP-1/MBP-10, MBO, statistics,
+  anything time-stamped; every field kept). Upload CSV in the browser (large
+  files are chunked), preview a price chart, and download any symbol as CSV.
+  Tables `vault_bars` and `vault_records`; `/api/vault/storage` reports usage
+  against `VAULT_STORAGE_LIMIT_GB` (default 0.5).
+
+**Claude and other AI assistants**
+
+Each member creates personal API keys (`vk_…`, stored hashed) under
+Settings → API keys & Claude. A key acts as its member and can be revoked.
+With it:
+
+- **Claude Code** connects to the MCP server at `/api/vault/mcp` with one
+  command (`claude mcp add --transport http vault <site>/api/vault/mcp --header
+  "Authorization: Bearer vk_…"`). Tools: overview, guide, list/get/create
+  strategies, upload backtests (metrics computed from the trades), list
+  experiments, journal notes, list/create datasets, upload/read bars and
+  records. Uploads without a dataset are filed automatically under the
+  convention `ROOT · kind [resolution] · Vendor`.
+- **REST**: the same key works on `/api/vault/r/*`, `/search`, `/config`,
+  `/storage` and `/datasets/{id}/bars|records`. Deletes and key/member
+  management stay website-only.
+- **Docs**: `/vault/docs` (plain-English guide plus API reference) and
+  `/api/vault/docs`, the same reference as public Markdown any AI can read.
+
+**Customization**
+
+- Per user: 15 editor themes plus per-color overrides, fonts, ligatures,
+  density, the "language" the UI is written in (Python, TypeScript, Rust, C++,
+  Go, Julia, Pine, C#, R, SQL), naming style, dashboard widgets, number/date
+  formats, vim-style keys, and raw `settings.json`.
+- Per workspace (admins): pipeline stages and gates, entry kinds and templates,
+  verdicts, vocabularies, instruments, tag colors, metrics, and custom fields
+  on any record type. Import/export as JSON.
+
+**Access**
+
+Roles are owner, admin, member and viewer. Admins issue invite codes in
+`/vault/team`, each with a role, a number of uses and an expiry, and can revoke
+them. Disabling a member or using "sign out everywhere" ends their sessions at
+once. Passwords are hashed with bcrypt and sessions are signed JWT cookies.
+
+**Setup**
+
+1. Set these in `web/.env.local` (and in Vercel for production):
+   - `POSTGRES_URL`: the same database as the blog.
+   - `VAULT_SECRET`: a long random string that signs vault sessions
+     (`openssl rand -base64 48`). Falls back to one derived from
+     `ADMIN_PASSWORD` if unset.
+   - `VAULT_SETUP_KEY`: the key needed to create the owner account (falls
+     back to `ADMIN_PASSWORD`).
+   - Optional: `POSTGRES_SSL=disable` for a local Postgres without TLS
+     (localhost URLs are detected automatically).
+2. Open `/vault/setup`. On first visit it creates the database tables if
+   they don't exist yet (the same `schema.sql`, all `IF NOT EXISTS`), so no
+   manual migration is needed. `npm run db:migrate` still works if you prefer.
+3. Enter the setup key and create the owner account. Setup is refused once
+   an owner exists.
+4. Mint invites in `/vault/team` and send friends the join link.
+
+Tests for the metrics code: `npm run test:vault`.

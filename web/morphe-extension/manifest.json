@@ -1,0 +1,18 @@
+{
+  "manifest_version": 3,
+  "name": "Morphe Logger (Research Vault)",
+  "version": "2.0.0",
+  "description": "Private: copies what your own Morphe tab receives into your Research Vault. Read-only; runs only while a Morphe tab is open.",
+  "host_permissions": [
+    "https://morphe.daeltaframework.com/*",
+    "__VAULT_ORIGIN__/*",
+    "http://127.0.0.1:8765/*"
+  ],
+  "permissions": ["storage"],
+  "background": { "service_worker": "sw.js" },
+  "action": { "default_popup": "popup.html", "default_title": "Morphe Logger" },
+  "content_scripts": [
+    { "matches": ["https://morphe.daeltaframework.com/*"], "js": ["main.js"], "run_at": "document_start", "world": "MAIN" },
+    { "matches": ["https://morphe.daeltaframework.com/*"], "js": ["bridge.js"], "run_at": "document_start" }
+  ]
+}

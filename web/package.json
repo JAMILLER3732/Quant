@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "db:migrate": "node scripts/migrate.mjs"
+    "db:migrate": "node scripts/migrate.mjs",
+    "test:vault": "node --experimental-strip-types --no-warnings src/lib/vault/metrics.test.mjs && node --experimental-strip-types --no-warnings src/lib/vault/translate.test.mjs && node --experimental-strip-types --no-warnings src/lib/vault/barsparse.test.mjs"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
@@ -20,6 +21,7 @@
     "react-dom": "19.2.8",
     "react-markdown": "^10.1.0",
     "react-plotly.js": "^4.1.0",
+    "rehype-highlight": "^7.0.2",
     "remark-gfm": "^4.0.1"
   },
   "devDependencies": {
