@@ -137,7 +137,7 @@ export default function QuantLabPage() {
   }
 
   return (
-    <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8">
+    <div className="w-full py-1">
       <Stepper step={step} hasUpload={!!upload} hasMethod={!!selectedMethodId} hasResult={!!result} onJump={setStep} />
 
       {error && (

@@ -8,7 +8,7 @@ export default async function BlogIndexPage() {
   const posts = await listPublishedPosts();
 
   return (
-    <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8 py-12">
+    <div className="mx-auto max-w-4xl py-1">
       <p className="text-sm font-medium text-emerald-400 mb-2">Insights</p>
       <h1 className="text-3xl font-semibold text-slate-50 mb-8">Research & Market Commentary</h1>
 
