@@ -76,6 +76,17 @@ export default function SettingsPage() {
       <div className="mt-4">
         {tab === "appearance" && (
           <div className="space-y-4">
+            <Panel title="workbench.style">
+              <Row label="workbench.style" desc={prefs.layout === "session" ? "Cards, sidebar and phone tab bar" : "Original code-editor layout"}>
+                <div className="flex flex-wrap gap-2">
+                  {([["session", "Session (new)"], ["editor", "Classic editor"]] as const).map(([id, label]) => (
+                    <Btn key={id} size="sm" variant={prefs.layout === id ? "primary" : "default"} onClick={() => setPrefs({ layout: id })}>
+                      {label}
+                    </Btn>
+                  ))}
+                </div>
+              </Row>
+            </Panel>
             <Panel title="workbench.colorTheme">
               <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
                 {THEMES.map((t) => (
