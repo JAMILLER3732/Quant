@@ -339,3 +339,45 @@ body {
   .vs-tabbar .ic { font-size: 19px; line-height: 1.2; }
   .vs-tabbar .on { color: var(--v-fg); }
 }
+
+/* ------------------------------------------------------------------------ */
+/* Terminal (/vault/terminal): its own part of the site. Numbered boards,    */
+/* 1 / 2 / 4 panels with a function command line, in the session design.   */
+/* ------------------------------------------------------------------------ */
+.t-segbtn { height: 34px; display: inline-flex; align-items: center; gap: 4px; padding: 0 14px; border-radius: 999px; color: var(--s-tx2); font-weight: 600; font-size: 14px; white-space: nowrap; }
+.t-segbtn.on { background: var(--s-card2); color: var(--s-tx); box-shadow: inset 0 0 0 1px var(--s-line2); }
+.t-grid { display: grid; gap: 12px; padding-bottom: 12px; }
+.t-grid.t-n1 { grid-template-columns: 1fr; }
+.t-grid.t-n2 { grid-template-columns: 1fr 1fr; }
+.t-grid.t-n4 { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
+.t-panel { display: flex; flex-direction: column; min-height: 0; min-width: 0; background: var(--s-card); border: 1px solid var(--s-line); border-radius: 22px; overflow: hidden; }
+.t-panel.on { border-color: var(--s-line2); box-shadow: 0 0 0 1px color-mix(in srgb, var(--s-blue) 35%, transparent); }
+.t-icon { width: 30px; height: 30px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; color: var(--s-tx2); background: var(--s-card2); border: 1px solid var(--s-line); flex: none; }
+.t-icon:hover { color: var(--s-tx); }
+.t-select { height: 30px; border-radius: 10px; background: var(--s-card2); border: 1px solid var(--s-line); color: var(--s-tx); font-size: 13px; font-weight: 600; padding: 0 8px; }
+.t-code { height: 30px; display: inline-flex; align-items: center; padding: 0 10px; border-radius: 10px; font-family: var(--font-mono); font-weight: 700; font-size: 12.5px; color: #0b0b0d; background: var(--s-bull); letter-spacing: .04em; }
+.t-cmd { flex: 1; min-width: 0; height: 38px; border-radius: 12px; background: var(--s-bg2); border: 1px solid var(--s-line); color: var(--s-tx); padding: 0 12px; font-family: var(--font-mono); font-size: 16px; text-transform: uppercase; outline: none; }
+.t-cmd::placeholder { text-transform: none; color: var(--s-tx3); font-family: var(--font-sans); }
+.t-cmd:focus { border-color: var(--s-blue); }
+@media (min-width: 821px) { .t-cmd { font-size: 13.5px; } }
+.t-go { height: 38px; padding: 0 12px; border-radius: 12px; font-family: var(--font-mono); font-size: 12px; font-weight: 700; color: var(--s-bull); background: var(--s-card2); border: 1px solid var(--s-line); }
+.t-tab { height: 30px; padding: 0 11px; border-radius: 999px; font-size: 12.5px; font-weight: 600; color: var(--s-tx2); white-space: nowrap; }
+.t-tab.on { background: var(--s-card2); color: var(--s-tx); box-shadow: inset 0 0 0 1px var(--s-line2); }
+.t-tabs { scrollbar-width: none; }
+.t-menu { columns: 2 220px; column-gap: 24px; }
+.t-menurow { display: flex; width: 100%; align-items: center; gap: 10px; padding: 5px 6px; border-radius: 10px; font-size: 13.5px; text-align: left; }
+.t-menurow:hover { background: var(--s-card2); }
+.t-status { border-top: 1px solid var(--s-line); background: color-mix(in srgb, var(--s-bg2) 90%, transparent); }
+.t-phonepick { display: none; }
+.gauge { position: relative; height: 8px; border-radius: 9px; background: linear-gradient(90deg, var(--s-bear), #666 50%, var(--s-bull)); }
+.gauge i { position: absolute; top: 50%; width: 16px; height: 16px; border-radius: 50%; background: #fff; transform: translate(-50%, -50%); box-shadow: 0 0 0 3px var(--s-card2); }
+@media (max-width: 1100px) { .t-count { display: none; } }
+@media (max-width: 820px) {
+  .t-head { padding-top: calc(10px + var(--s-safe-t)); }
+  .t-boards { display: none; }
+  .t-phonepick { display: flex; scrollbar-width: none; }
+  .t-grid, .t-grid.t-n2, .t-grid.t-n4 { grid-template-columns: 1fr; grid-template-rows: 1fr; padding-bottom: calc(80px + var(--s-safe-b)); padding-left: 10px; padding-right: 10px; }
+  .t-grid > .t-panel:not(.on) { display: none; }
+  .t-status { display: none; }
+  .t-panel { border-radius: 20px; }
+}

@@ -38,6 +38,10 @@ export default function TerminalPage() {
             Calls for each futures session, made from data published before the lock.
           </span>
         </h1>
+        <div className="mt-5">
+          <Link href="/vault/terminal" className="s-btn pri">Open the Terminal →</Link>
+          <span className="ml-3 text-[12.5px] text-slate-400">Members only, inside the research vault.</span>
+        </div>
         <div className="mt-4 flex flex-wrap gap-2">
           <span className="s-chip">NQ</span>
           <span className="s-chip">ES</span>

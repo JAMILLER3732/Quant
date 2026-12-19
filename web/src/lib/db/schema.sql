@@ -268,3 +268,20 @@ CREATE TABLE IF NOT EXISTS vault_morphe_state (
   last_seen  TIMESTAMPTZ,
   info       JSONB NOT NULL DEFAULT '{}'::jsonb
 );
+
+-- Terminal data connections: one row per linked feed. Secrets are encrypted
+-- with AES-256-GCM (key derived from VAULT_SECRET) and never sent to a browser.
+CREATE TABLE IF NOT EXISTS vault_terminal_feeds (
+  slug         TEXT PRIMARY KEY,
+  provider     TEXT NOT NULL,
+  label        TEXT NOT NULL DEFAULT '',
+  config       JSONB NOT NULL DEFAULT '{}'::jsonb,
+  secret_enc   TEXT,
+  secret_hint  TEXT,
+  enabled      BOOLEAN NOT NULL DEFAULT true,
+  last_ok      BOOLEAN,
+  last_detail  TEXT,
+  last_at      TIMESTAMPTZ,
+  updated_by   INTEGER REFERENCES vault_members(id) ON DELETE SET NULL,
+  updated_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
