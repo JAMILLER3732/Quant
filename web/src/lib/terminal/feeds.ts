@@ -4,6 +4,7 @@ import { isIP } from "node:net";
 import { sql } from "@/lib/db/client";
 import { ensureSchema } from "@/lib/vault/bootstrap";
 import { PROVIDERS, providerById, type FeedStatus } from "./providers";
+import { lseCred, lseQuote, lseResolve, lseUsage } from "./lse";
 
 /* ---------------- secrets ---------------- */
 function encKey(): Buffer {
@@ -215,6 +216,16 @@ async function gdelt() {
 
 async function yahoo() {
   const out: Record<string, { last: number; prev: number; at: string }> = {};
+  const lse = await lseCred().catch(() => null);
+  if (lse) {
+    try {
+      for (const sym of ["NQ", "ES"]) {
+        const q = await lseQuote(lse, sym);
+        out[sym] = { last: q.last, prev: q.prev, at: new Date(q.at).toISOString() };
+      }
+      return { quotes: out, source: "LSE" };
+    } catch { /* fall back to Yahoo below */ }
+  }
   for (const [sym, code] of [["NQ", "NQ=F"], ["ES", "ES=F"]]) {
     const j = await get(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(code)}?interval=1m&range=1d`);
     const m = j?.chart?.result?.[0]?.meta;
@@ -255,6 +266,12 @@ async function polygon(key: string) {
   const n = (j.results ?? []).length;
   if (!n) throw new Error("The key works but returned no option contracts (a plan without options?).");
   return { ok: true };
+}
+
+async function lseTest(key: string, config: Record<string, string>) {
+  const u = await lseUsage(key);
+  const nq = await lseResolve({ key, config }, "NQ").then((r) => r.symbol).catch((e) => `not found (${describe(e)})`);
+  return { ...u, nq };
 }
 
 async function claudeTest(key: string) {
@@ -310,6 +327,7 @@ async function run(slug: string, row: Row | null) {
     case "finnhub": return finnhub(key!);
     case "tradier": return tradier(key!, row?.config.env ?? "live");
     case "polygon": return polygon(key!);
+    case "lse": return lseTest(key!, row?.config ?? {});
     case "claude": return claudeTest(key!);
     case "gemini": return geminiTest(key!);
     case "custom": return custom(row!, key);
@@ -352,6 +370,7 @@ export function summary(provider: string, data: unknown): string {
     case "fred": { const v = lastPt((d.series as Record<string, { pts: Pt[] }>).VIXCLS?.pts); return v ? `Connected. VIX ${v[1]} on ${v[0]}.` : "Connected."; }
     case "tradier": return "Connected. " + (d.quotes as { symbol: string; last: number }[]).map((q) => `${q.symbol} ${q.last}`).join(" · ");
     case "polygon": return "Connected, the options snapshot works.";
+    case "lse": return `Connected. Plan ${d.plan}, ${d.calls_per_minute ?? "?"} calls a minute. NQ reads from ${d.nq}.`;
     case "claude": case "gemini": return `Connected. ${(d.models as string[]).length} models available.`;
     case "custom": return `Connected. ${(d as { bytes: number }).bytes.toLocaleString()} bytes from ${(d as { url: string }).url}.`;
   }

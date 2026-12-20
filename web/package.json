@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "db:migrate": "node scripts/migrate.mjs",
-    "test:vault": "node --experimental-strip-types --no-warnings src/lib/vault/metrics.test.mjs && node --experimental-strip-types --no-warnings src/lib/vault/translate.test.mjs && node --experimental-strip-types --no-warnings src/lib/vault/barsparse.test.mjs && node --experimental-strip-types --no-warnings src/lib/terminal/quant.test.mjs && node --experimental-strip-types --no-warnings src/lib/terminal/script.test.mjs && node --experimental-strip-types --no-warnings src/lib/terminal/levels.test.mjs"
+    "test:vault": "node --experimental-strip-types --no-warnings src/lib/vault/metrics.test.mjs && node --experimental-strip-types --no-warnings src/lib/vault/translate.test.mjs && node --experimental-strip-types --no-warnings src/lib/vault/barsparse.test.mjs && node --experimental-strip-types --no-warnings src/lib/terminal/quant.test.mjs && node --experimental-strip-types --no-warnings src/lib/terminal/script.test.mjs && node --experimental-strip-types --no-warnings src/lib/terminal/levels.test.mjs && node --experimental-strip-types --no-warnings src/lib/terminal/lseparse.test.mjs"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

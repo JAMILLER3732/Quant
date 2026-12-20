@@ -7,6 +7,7 @@ import { requireMember } from "@/lib/vault/session";
 // COT positioning and earnings. ?kind=bars&sym=NQ&i=5m | kind=dataset&id=3
 // | kind=quotes&s=AAPL,MSFT | kind=daily&s=XLK,XLF | kind=options&u=QQQ
 // | kind=cftc&sym=NQ | kind=earnings&s=AAPL,MSFT
+export const maxDuration = 60; // LSE exports queue one at a time per key
 const SYM = /^[A-Za-z0-9^=.-]{1,12}$/;
 const list = (v: string | null) => (v ?? "").split(",").map((s) => s.trim().toUpperCase()).filter((s) => SYM.test(s));
 

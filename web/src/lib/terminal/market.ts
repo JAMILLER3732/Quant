@@ -6,6 +6,7 @@
 import { type Bar, synthBars } from "./quant";
 import { credentials, get } from "./feeds";
 import { datasetExists, queryBars } from "@/lib/vault/bars";
+import { lseBars, lseCred, lseQuote } from "./lse";
 
 const MOCK = process.env.TERMINAL_MOCK === "1"; // local previews without network; never set in production
 const SYMBOL = /^[A-Z0-9^=.-]{1,12}$/;
@@ -57,13 +58,34 @@ export async function bars(sym: string, interval: Interval, range?: string) {
   const ys = yahooSymbol(sym);
   const rg = range && RANGES.includes(range) ? range : INTERVALS[interval];
   const ttl = interval === "1d" ? 30 * 60_000 : interval === "1m" ? 20_000 : 60_000;
+  // London Strategic Edge first when it's linked in DATA; Yahoo otherwise or if LSE can't answer.
+  const lse = MOCK || /[\^=]/.test(sym) ? null : await lseCred().catch(() => null);
+  let lseErr: unknown = null;
+  if (lse) {
+    try {
+      return await cached(`lse:${sym.toUpperCase()}:${interval}:${rg}`, Math.max(ttl, 60_000), () => lseBars(lse, sym, interval, rg));
+    } catch (e) {
+      lseErr = e;
+    }
+  }
   return cached(`bars:${ys}:${interval}:${rg}`, ttl, async () => {
     if (MOCK) return mockBars(sym, interval);
-    const j = await get(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ys)}?interval=${interval}&range=${rg}&includePrePost=true`);
-    const r = j?.chart?.result?.[0];
-    if (!r) throw new Error(j?.chart?.error?.description || `No bars for ${sym}.`);
-    return { symbol: sym.toUpperCase(), source: "Yahoo (delayed)", interval, ...parseChart(r) };
+    if (lseErr) {
+      try {
+        return await yahooBars(sym, ys, interval, rg);
+      } catch {
+        throw lseErr;
+      }
+    }
+    return yahooBars(sym, ys, interval, rg);
   });
+}
+
+async function yahooBars(sym: string, ys: string, interval: Interval, rg: string) {
+  const j = await get(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ys)}?interval=${interval}&range=${rg}&includePrePost=true`);
+  const r = j?.chart?.result?.[0];
+  if (!r) throw new Error(j?.chart?.error?.description || `No bars for ${sym}.`);
+  return { symbol: sym.toUpperCase(), source: "Yahoo (delayed)", interval, ...parseChart(r) };
 }
 
 /** Bars from one of the vault's datasets (your own feed or upload). */
@@ -80,6 +102,24 @@ export async function datasetBars(id: number, symbol: string | undefined, limit 
 export async function quotes(symbols: string[]) {
   const list = symbols.slice(0, 60);
   const out: Record<string, { last: number; prev: number; ch: number; spark: number[] } | null> = {};
+  const lse = MOCK ? null : await lseCred().catch(() => null);
+  if (lse) {
+    // Daily previews (JSON calls, not downloads); 60 calls a minute on the free plan, so cached for 5 minutes.
+    let j = 0;
+    const w = async () => {
+      while (j < list.length) {
+        const s = list[j++];
+        try {
+          const q = /[\^=]/.test(s) ? null : await cached(`lseq:${s}`, 5 * 60_000, () => lseQuote(lse, s));
+          out[s] = q ? { last: q.last, prev: q.prev, ch: (q.last / q.prev - 1) * 100, spark: q.spark } : null;
+        } catch {
+          out[s] = null;
+        }
+      }
+    };
+    await Promise.all(Array.from({ length: 4 }, w));
+    if (Object.values(out).some(Boolean)) return out;
+  }
   let i = 0;
   const worker = async () => {
     while (i < list.length) {
