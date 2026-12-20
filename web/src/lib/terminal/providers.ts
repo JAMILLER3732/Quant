@@ -16,6 +16,7 @@ export type Provider = {
 
 export const PROVIDERS: Provider[] = [
   { id: "yahoo", name: "Futures quotes (Yahoo, delayed)", kind: "prices", free: true, powers: "Last NQ and ES prices in the top bar and status line. About 10 minutes behind.", fields: [] },
+  { id: "lse", name: "London Strategic Edge", kind: "prices", free: false, signup: "https://londonstrategicedge.com/data", powers: "NQ, ES and stock/ETF candles (1m to 1d) for every function, and the NQ/ES quotes in the top bar. Replaces Yahoo when linked.", fields: [{ k: "key", label: "API key", secret: true }, { k: "sym_nq", label: "NQ symbol on LSE (optional)", placeholder: "found automatically" }, { k: "sym_es", label: "ES symbol on LSE (optional)", placeholder: "found automatically" }] },
   { id: "treasury", name: "U.S. Treasury yields", kind: "macro", free: true, powers: "Daily par yield curve: the 2-year signal, the policy gap and the term structure.", fields: [] },
   { id: "effr", name: "NY Fed effective fed funds", kind: "macro", free: true, powers: "Effective fed funds rate: the policy-gap signal and Economic.", fields: [] },
   { id: "ofr", name: "OFR Financial Stress Index", kind: "macro", free: true, powers: "Daily financial stress: the stress signal and Macro.", fields: [] },

@@ -387,9 +387,9 @@ export function ResearchView({ sym, tab }: VP) {
     if (!ds.data) return <Loading />;
     return (
       <>
-        <Note>Any OHLCV dataset in your vault can feed every function as the bars source, in place of Yahoo. Upload datasets in the vault&apos;s Datasets section.</Note>
+        <Note>Any OHLCV dataset in your vault can feed every function as the bars source, in place of the market feed (London Strategic Edge when linked in DATA, else Yahoo). Upload datasets in the vault&apos;s Datasets section.</Note>
         <Table head={["Dataset", "Symbol", "Timeframe", "Added", ""]} align={["l"]} rows={[
-          ["Yahoo Finance (delayed)", "NQ=F / ES=F", "1m–1d", "—", <button key="y" className={clsx("t-btn", src === "yahoo" && "pri")} onClick={() => setSrc("yahoo")}>{src === "yahoo" ? "In use" : "Use"}</button>],
+          ["Market feed (LSE when linked, else Yahoo)", "NQ / ES", "1m–1d", "—", <button key="y" className={clsx("t-btn", src === "yahoo" && "pri")} onClick={() => setSrc("yahoo")}>{src === "yahoo" ? "In use" : "Use"}</button>],
           ...ds.data.items.map((d) => { const v = `ds:${d.id}:${d.symbol ?? ""}`; return [d.name, d.symbol ?? "—", d.timeframe ?? "—", fmtD(Date.parse(d.created_at)), <button key={d.id} className={clsx("t-btn", src === v && "pri")} onClick={() => setSrc(v)}>{src === v ? "In use" : "Use as bars"}</button>]; }),
         ]} />
       </>

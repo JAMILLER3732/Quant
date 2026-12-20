@@ -181,7 +181,7 @@ export default function TerminalApp({ user }: { user: string }) {
               })}
             </span>
           )}
-          <span className="hidden md:inline">bars: {src === "yahoo" ? "Yahoo (delayed)" : "vault dataset"}</span>
+          <span className="hidden md:inline">bars: {src === "yahoo" ? "market feed (LSE or Yahoo)" : "vault dataset"}</span>
           <span className="ml-auto hidden sm:inline">{user}</span>
           <span className="text-slate-300">{now ? `${fmtTime(now)} ET` : ""}</span>
         </footer>
