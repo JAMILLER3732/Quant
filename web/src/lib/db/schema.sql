@@ -268,3 +268,45 @@ CREATE TABLE IF NOT EXISTS vault_morphe_state (
   last_seen  TIMESTAMPTZ,
   info       JSONB NOT NULL DEFAULT '{}'::jsonb
 );
+
+-- Terminal data connections: one row per linked feed. Secrets are encrypted
+-- with AES-256-GCM (key derived from VAULT_SECRET) and never sent to a browser.
+CREATE TABLE IF NOT EXISTS vault_terminal_feeds (
+  slug         TEXT PRIMARY KEY,
+  provider     TEXT NOT NULL,
+  label        TEXT NOT NULL DEFAULT '',
+  config       JSONB NOT NULL DEFAULT '{}'::jsonb,
+  secret_enc   TEXT,
+  secret_hint  TEXT,
+  enabled      BOOLEAN NOT NULL DEFAULT true,
+  last_ok      BOOLEAN,
+  last_detail  TEXT,
+  last_at      TIMESTAMPTZ,
+  updated_by   INTEGER REFERENCES vault_members(id) ON DELETE SET NULL,
+  updated_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Terminal workspace items: saved signal models, portfolios, scripts, alpha
+-- models, research notes and journal trades. Each belongs to the member who
+-- made it; `shared` lets the rest of the desk see it.
+CREATE TABLE IF NOT EXISTS vault_terminal_items (
+  id          SERIAL PRIMARY KEY,
+  member_id   INTEGER NOT NULL REFERENCES vault_members(id) ON DELETE CASCADE,
+  kind        TEXT NOT NULL CHECK (kind IN ('signal', 'portfolio', 'script', 'alpha', 'note', 'trade', 'dataset')),
+  name        TEXT NOT NULL DEFAULT '',
+  data        JSONB NOT NULL DEFAULT '{}'::jsonb,
+  shared      BOOLEAN NOT NULL DEFAULT false,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_vault_terminal_items_kind ON vault_terminal_items (kind, member_id, updated_at DESC);
+
+-- Terminal community: messages in the desk's channels.
+CREATE TABLE IF NOT EXISTS vault_terminal_messages (
+  id          BIGSERIAL PRIMARY KEY,
+  channel     TEXT NOT NULL,
+  member_id   INTEGER REFERENCES vault_members(id) ON DELETE SET NULL,
+  body        TEXT NOT NULL,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_vault_terminal_messages_channel ON vault_terminal_messages (channel, id);

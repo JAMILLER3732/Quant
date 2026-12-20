@@ -173,6 +173,7 @@ export function VaultProvider({
     const s: Record<string, string> = {};
     for (const [k, v] of Object.entries(colors)) s[`--v-${k}`] = v;
     s["--v-font"] = font?.cssVar ? `var(${font.cssVar})` : "ui-monospace";
+    s["--v-code-font"] = s["--v-font"];
     s["--v-fs"] = `${prefs.fontSize}px`;
     s["--v-lh"] = String(prefs.lineHeight);
     s["--v-radius"] = `${prefs.radius}px`;
@@ -210,6 +211,7 @@ export function VaultProvider({
       <div
         className="vault fixed inset-0 flex flex-col overflow-hidden"
         style={style}
+        data-layout={prefs.layout}
         data-density={prefs.density}
         data-ligatures={String(prefs.ligatures)}
         data-scanlines={String(prefs.scanlines)}

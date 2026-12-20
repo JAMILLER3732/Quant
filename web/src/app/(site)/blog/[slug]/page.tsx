@@ -18,7 +18,7 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
   if (!post) notFound();
 
   return (
-    <div className="mx-auto max-w-3xl px-4 sm:px-6 lg:px-8 py-12">
+    <div className="mx-auto max-w-3xl py-1">
       <Link href="/blog" className="text-sm text-slate-400 hover:text-slate-200">← All posts</Link>
       <article className="prose prose-invert prose-slate max-w-none mt-4">
         <p className="text-xs uppercase tracking-wide text-emerald-400 mb-1">{post.category}</p>

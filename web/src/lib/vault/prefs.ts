@@ -4,6 +4,9 @@ import type { LangId } from "./lang";
 export type DashboardWidget = { id: string; visible: boolean };
 
 export type Prefs = {
+  // "session": card layout with sidebar / bottom tab bar (default).
+  // "editor": the original code-editor layout (activity bar, explorer, tabs).
+  layout: "session" | "editor";
   theme: string;
   colorOverrides: Partial<ThemeColors>;
   font: string;
@@ -55,7 +58,8 @@ export const DASHBOARD_WIDGETS: { id: string; label: string }[] = [
 ];
 
 export const DEFAULT_PREFS: Prefs = {
-  theme: "tokyo-night",
+  layout: "session",
+  theme: "session",
   colorOverrides: {},
   font: "jetbrains",
   fontSize: 13,
@@ -94,6 +98,14 @@ export const DEFAULT_PREFS: Prefs = {
 
 export function mergePrefs(stored: Partial<Prefs> | null | undefined): Prefs {
   const p = { ...DEFAULT_PREFS, ...(stored ?? {}) } as Prefs;
+  // Prefs saved before the session redesign have no layout key: move them to
+  // the new look once, unless they had picked a theme other than the old
+  // default. Everything else they saved is kept, and Settings can switch back.
+  if (stored && !("layout" in stored)) {
+    p.layout = "session";
+    if (!stored.theme || stored.theme === "tokyo-night") p.theme = "session";
+  }
+  if (p.layout !== "editor") p.layout = "session";
   // Make sure newly-added widgets show up for users with an older saved order.
   const ws = Array.isArray(p.dashboardWidgets) ? [...p.dashboardWidgets] : [];
   for (const w of DEFAULT_PREFS.dashboardWidgets) if (!ws.some((x) => x.id === w.id)) ws.push(w);

@@ -20,6 +20,7 @@ const NAV: NavItem[] = [
   { href: "/vault/pipeline", icon: "▦", label: "Pipeline", file: "pipeline.kanban", key: "p" },
   { href: "/vault/strategies", icon: "λ", label: "Strategies", file: "strategies/", key: "s" },
   { href: "/vault/journal", icon: "✎", label: "Journal", file: "journal/", key: "j" },
+  { href: "/vault/terminal", icon: "▤", label: "Terminal", file: "terminal.app", key: "x" },
   { href: "/vault/experiments", icon: "⚗", label: "Experiments", file: "experiments/", key: "e" },
   { href: "/vault/datasets", icon: "⛁", label: "Datasets", file: "datasets/", key: "a" },
   { href: "/vault/instruments", icon: "∑", label: "Instruments", file: "instruments.yaml", key: "i" },
@@ -165,6 +166,24 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   const navItems = NAV.filter((n) => canSee(n, isAdmin, me.role === "owner"));
   const active = (href: string) => (href === "/vault" ? pathname === "/vault" : pathname.startsWith(href));
   const crumbs = pathname.split("/").filter(Boolean);
+  const signOut = async () => {
+    await api("auth/logout", { method: "POST" });
+    router.push("/vault/login");
+    router.refresh();
+  };
+  const openPalette = (seed: string) => {
+    setPaletteSeed(seed);
+    setPaletteOpen(true);
+  };
+
+  if (prefs.layout === "session")
+    return (
+      <SessionChrome navItems={navItems} active={active} onPalette={openPalette} onHelp={() => setHelpOpen(true)} onSignOut={signOut}>
+        {children}
+        {paletteOpen && <Palette seed={paletteSeed} onClose={() => setPaletteOpen(false)} />}
+        {helpOpen && <Help onClose={() => setHelpOpen(false)} />}
+      </SessionChrome>
+    );
 
   return (
     <>
@@ -288,6 +307,154 @@ export default function Shell({ children }: { children: React.ReactNode }) {
       {paletteOpen && <Palette seed={paletteSeed} onClose={() => setPaletteOpen(false)} />}
       {helpOpen && <Help onClose={() => setHelpOpen(false)} />}
     </>
+  );
+}
+
+/* ---------------- session layout ---------------- */
+// Primary sections: the pill bar on desktop and the bottom tab bar on phones.
+const PRIMARY = ["/vault", "/vault/pipeline", "/vault/terminal", "/vault/journal"];
+
+function GlobexPill() {
+  const [now, setNow] = useState<Date | null>(null);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- clock starts after mount to avoid SSR hydration mismatch
+    setNow(new Date());
+    const t = setInterval(() => setNow(new Date()), 15_000);
+    return () => clearInterval(t);
+  }, []);
+  const g = now ? globexStatus(now) : null;
+  return (
+    <span className="vs-pill" title="CME Globex session (holidays not modeled)">
+      <span className={clsx("vs-pulse", g?.open && "on")} />
+      <span className="truncate text-v-muted">
+        {g && now ? `Globex ${g.label} · NY ${clock("America/New_York", now)}` : "…"}
+      </span>
+    </span>
+  );
+}
+
+function SessionChrome({
+  navItems,
+  active,
+  onPalette,
+  onHelp,
+  onSignOut,
+  children,
+}: {
+  navItems: NavItem[];
+  active: (href: string) => boolean;
+  onPalette: (seed: string) => void;
+  onHelp: () => void;
+  onSignOut: () => void;
+  children: React.ReactNode;
+}) {
+  const { me, config } = useVault();
+  const pathname = usePathname();
+  const [more, setMore] = useState(false);
+  const [morePath, setMorePath] = useState(pathname);
+  if (morePath !== pathname) {
+    setMorePath(pathname);
+    setMore(false);
+  }
+  const primary = PRIMARY.map((h) => navItems.find((n) => n.href === h)).filter((n): n is NavItem => !!n);
+  const short = (n: NavItem) => (n.href === "/vault" ? "Home" : n.label);
+  const onPrimary = primary.some((n) => active(n.href));
+
+  return (
+    <div className="flex min-h-0 flex-1">
+      <aside className="vs-side">
+        <Link href="/vault" className="flex items-center gap-2 truncate px-3 pt-1 pb-5 font-bold tracking-tight">
+          <span className="inline-block h-2 w-2 shrink-0 rounded-full" style={{ background: "var(--v-type)" }} />
+          <span className="truncate">{config.name}</span>
+        </Link>
+        <nav className="flex flex-1 flex-col gap-1">
+          {navItems.map((n) => (
+            <Link key={n.href} href={n.href} title={`${n.label}  (g ${n.key})`} className={clsx("vs-nav", active(n.href) && "on")}>
+              <span className="ic">{n.icon}</span>
+              <span className="truncate">{n.label}</span>
+            </Link>
+          ))}
+        </nav>
+        <div className="mt-4 flex items-center gap-2 border-t border-v-border px-2 pt-4">
+          <Link href="/vault/settings" className="flex min-w-0 flex-1 items-center gap-2 text-sm text-v-muted hover:text-v-fg">
+            <Avatar name={me.display_name || me.username} color={me.avatar_color} size={26} />
+            <span className="truncate">{me.display_name || me.username}</span>
+          </Link>
+          <button title="Sign out" onClick={onSignOut} className="vs-round !h-8 !w-8 text-v-muted hover:text-v-err">
+            ⏻
+          </button>
+        </div>
+      </aside>
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <main className="vs-main min-h-0 flex-1 overflow-y-auto px-3.5 pb-10 sm:px-6 md:pl-4">
+          <header className="vs-head flex flex-wrap items-center gap-2.5 pt-4 pb-[18px]">
+            <Link href="/vault" className="vs-pill light max-w-[45vw]" aria-label="Dashboard">
+              <b className="truncate">{config.name}</b>
+              <span className="dot" />
+            </Link>
+            <GlobexPill />
+            <nav className="vs-seg vs-top-seg" aria-label="Sections">
+              {primary.map((n) => (
+                <Link key={n.href} href={n.href} className={clsx(active(n.href) && "on")}>
+                  {short(n)}
+                </Link>
+              ))}
+            </nav>
+            <div className="ml-auto flex gap-2">
+              <button className="vs-round" title="Search and commands (⌘K)" aria-label="Search" onClick={() => onPalette("")}>
+                ⌕
+              </button>
+              <button className="vs-round hidden md:inline-flex" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts" onClick={onHelp}>
+                ?
+              </button>
+              <Link href="/vault/settings" className="vs-round" title="Settings" aria-label="Settings">
+                ⚙
+              </Link>
+            </div>
+          </header>
+          <div className="mx-auto max-w-[1400px]">{children}</div>
+        </main>
+      </div>
+
+      <nav className="vs-tabbar" aria-label="Sections">
+        {primary.map((n) => (
+          <Link key={n.href} href={n.href} className={clsx(active(n.href) && "on")}>
+            <span className="ic">{n.icon}</span>
+            <span>{short(n)}</span>
+          </Link>
+        ))}
+        <button className={clsx(!onPrimary && "on")} onClick={() => setMore(true)}>
+          <span className="ic">⊞</span>
+          <span>More</span>
+        </button>
+      </nav>
+
+      {more && (
+        <div className="vs-sheet" onClick={() => setMore(false)}>
+          <div className="vs-sheetbox" onClick={(e) => e.stopPropagation()}>
+            <div className="mb-3 flex items-center justify-between">
+              <span className="vs-kick">MORE</span>
+              <button className="vs-round !h-8 !w-8" aria-label="Close" onClick={() => setMore(false)}>
+                ✕
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-2.5">
+              {navItems.map((n) => (
+                <Link key={n.href} href={n.href} className="vs-tile">
+                  <span className="w-5 text-center text-lg" style={{ color: "var(--v-accent)" }}>{n.icon}</span>
+                  <b className="text-sm">{n.label}</b>
+                </Link>
+              ))}
+              <button className="vs-tile" onClick={onSignOut}>
+                <span className="w-5 text-center text-lg text-v-err">⏻</span>
+                <b className="text-sm">Sign out</b>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -551,7 +718,7 @@ function Help({ onClose }: { onClose: () => void }) {
     ["⌘K / Ctrl+K  or  /", "command palette & search"],
     ["⌘⇧P", "commands only (themes, toggles…)"],
     ["⌘B", "toggle explorer sidebar"],
-    ["g d / p / s / j / e / a / i / l / t / , / h", "go to dashboard / pipeline / strategies / journal / experiments / datasets / instruments / log / team / settings / docs"],
+    ["g d / p / s / j / x / e / a / i / l / t / , / h", "go to dashboard / pipeline / strategies / journal / terminal / experiments / datasets / instruments / log / team / settings / docs"],
     ["n s / n j / n e / n a", "new strategy / entry / experiment / dataset"],
     ["⌘S (in editors)", "save"],
     ["j / k", "move between rows (enable Vim nav in settings)"],

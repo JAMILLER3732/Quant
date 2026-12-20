@@ -36,7 +36,7 @@ export function Cmt({ children }: { children: React.ReactNode }) {
 export function CodeLines({ lines, start = 1, className }: { lines: React.ReactNode[]; start?: number; className?: string }) {
   const { prefs } = useVault();
   return (
-    <div className={clsx("overflow-x-auto", className)}>
+    <div className={clsx("v-code overflow-x-auto", className)}>
       <table className="border-collapse">
         <tbody>
           {lines.map((l, i) => (
@@ -67,6 +67,21 @@ export function PageHeader({
   sub?: React.ReactNode;
   actions?: React.ReactNode;
 }) {
+  const { prefs } = useVault();
+  if (prefs.layout === "session")
+    return (
+      <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+        <div className="min-w-0">
+          <div className="vs-kick">
+            <b>VAULT</b>
+            {path.join(" / ")}
+          </div>
+          {title && <h1 className="mt-2 text-[28px] font-bold leading-tight tracking-[-0.02em] text-v-fg break-words sm:text-[34px]">{title}</h1>}
+          {sub && <div className="mt-1 text-sm text-v-muted">{sub}</div>}
+        </div>
+        {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+      </div>
+    );
   return (
     <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
       <div className="min-w-0">
@@ -104,7 +119,7 @@ export function Panel({
   bodyClass?: string;
 }) {
   return (
-    <section className={clsx("rounded-v border border-v-border bg-v-bg2/60 min-w-0", className)}>
+    <section className={clsx("v-panel rounded-v border border-v-border bg-v-bg2/60 min-w-0", className)}>
       {(title || file || actions) && (
         <header className="flex items-center justify-between gap-2 border-b border-v-border px-3 py-1.5 text-xs">
           <div className="flex min-w-0 items-center gap-2 truncate">
@@ -128,8 +143,8 @@ type BtnProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
 
 export function Btn({ variant = "default", size = "md", className, href, children, ...rest }: BtnProps) {
   const cls = clsx(
-    "inline-flex items-center justify-center gap-1.5 rounded-v border transition-colors disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap",
-    size === "sm" ? "px-2 py-0.5 text-xs" : "px-3 py-1 text-xs",
+    "v-btn inline-flex items-center justify-center gap-1.5 rounded-v border transition-colors disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap",
+    size === "sm" ? "v-btn-sm px-2 py-0.5 text-xs" : "px-3 py-1 text-xs",
     variant === "primary" && "border-transparent bg-v-accent text-v-bg font-semibold hover:brightness-110",
     variant === "default" && "border-v-border bg-v-bg3 text-v-fg hover:border-v-accent",
     variant === "ghost" && "border-transparent text-v-muted hover:text-v-fg hover:bg-v-bg3",
