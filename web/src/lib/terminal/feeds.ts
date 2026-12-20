@@ -106,12 +106,12 @@ async function markStatus(slug: string, provider: string, ok: boolean, detail: s
 }
 
 /* ---------------- http ---------------- */
-class HttpError extends Error {
+export class HttpError extends Error {
   constructor(public status: number, msg: string) { super(msg); }
 }
 const UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36";
 
-async function get(url: string, headers: Record<string, string> = {}, opts: { text?: boolean; redirect?: RequestRedirect } = {}) {
+export async function get(url: string, headers: Record<string, string> = {}, opts: { text?: boolean; redirect?: RequestRedirect } = {}) {
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), 12_000);
   try {
@@ -283,7 +283,7 @@ const CACHE = new Map<string, { at: number; data: unknown }>();
 
 export type LiveResult = { ok: true; slug: string; data: unknown; at: string } | { ok: false; slug: string; error: string };
 
-function describe(e: unknown): string {
+export function describe(e: unknown): string {
   if (e instanceof HttpError) return ({ 401: "The key was refused (401).", 403: "Not allowed for this key or plan (403).", 400: "Bad request (400): check the key.", 429: "Rate-limited by the provider (429); try again shortly." } as Record<number, string>)[e.status] ?? `The provider answered HTTP ${e.status}.`;
   if (e instanceof Error && e.message === "fetch failed") return "Couldn't reach the provider (network error). Try again shortly.";
   return e instanceof Error ? e.message : String(e);
@@ -356,4 +356,15 @@ export function summary(provider: string, data: unknown): string {
     case "custom": return `Connected. ${(d as { bytes: number }).bytes.toLocaleString()} bytes from ${(d as { url: string }).url}.`;
   }
   return "Connected.";
+}
+
+/** Server-side only: the decrypted key and config of a linked feed, or null when it isn't linked. */
+export async function credentials(slug: string): Promise<{ key: string; config: Record<string, string> } | null> {
+  const row = await getRow(slug);
+  if (!row || !row.enabled || !row.secret_enc) return null;
+  try {
+    return { key: decrypt(row.secret_enc), config: row.config ?? {} };
+  } catch {
+    return null;
+  }
 }
