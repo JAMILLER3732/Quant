@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import clsx from "clsx";
-import { downloadText, qs, toCsv, useDebounced, useFetch, useTabTitle } from "@/lib/vault/client";
+import { downloadText, qs, toCsv, useDebounced, useFetch, useIsPhone, useTabTitle } from "@/lib/vault/client";
 import type { Experiment, Strategy } from "@/lib/vault/types";
 import { formatMetric, metricTone } from "@/components/vault/parts";
 import { useVault } from "@/components/vault/VaultContext";
@@ -20,6 +20,7 @@ function Experiments() {
   const [verdict, setVerdict] = useState("");
   const [runType, setRunType] = useState("");
   const [sample, setSample] = useState("");
+  const phone = useIsPhone();
   const [sortKey, setSortKey] = useState<string>("created_at");
   const [sortDir, setSortDir] = useState<1 | -1>(-1);
   const [selected, setSelected] = useState<number[]>([]);
@@ -67,12 +68,32 @@ function Experiments() {
           </>
         }
       />
-      <div className="mb-4 grid gap-2 sm:grid-cols-3 lg:grid-cols-6">
+      <div className="v-filters mb-4 grid gap-2 sm:grid-cols-3 lg:grid-cols-6">
         <Input className="lg:col-span-2" placeholder="grep …" value={q} onChange={(e) => setQ(e.target.value)} />
         <Select value={strategy} onChange={setStrategy} placeholder="strategy: *" options={[{ value: "none", label: "(unlinked)" }, ...(strategies.data?.items ?? []).map((s) => ({ value: String(s.id), label: s.name }))]} />
         <Select value={verdict} onChange={setVerdict} placeholder="verdict: *" options={config.verdicts.map((v) => ({ value: v.id, label: v.label }))} />
         <Select value={runType} onChange={setRunType} placeholder="type: *" options={config.runTypes} />
         <Select value={sample} onChange={setSample} placeholder="sample: *" options={config.samples} />
+        {/* column headings do the sorting on a wide screen; phones show cards without them */}
+        {phone && (
+          <Select
+            value={`${sortKey}:${sortDir}`}
+            onChange={(v) => {
+              const i = v.lastIndexOf(":");
+              setSortKey(v.slice(0, i));
+              setSortDir(v.slice(i + 1) === "1" ? 1 : -1);
+            }}
+            options={[
+              { value: "created_at:-1", label: "sort: newest" },
+              { value: "created_at:1", label: "sort: oldest" },
+              { value: "title:1", label: "sort: name" },
+              ...cols.flatMap((k) => {
+                const l = config.metrics.find((m) => m.key === k)?.label ?? k;
+                return [{ value: `${k}:-1`, label: `sort: ${l} ↓` }, { value: `${k}:1`, label: `sort: ${l} ↑` }];
+              }),
+            ]}
+          />
+        )}
       </div>
       {error && <ErrorBox error={error} />}
       {loading && !data ? (
@@ -80,7 +101,7 @@ function Experiments() {
       ) : items.length === 0 ? (
         <Empty cmd="ls experiments/">{canEdit && <Btn variant="primary" href="/vault/experiments/new">+ log your first run</Btn>}</Empty>
       ) : (
-        <div className="overflow-x-auto rounded-v border border-v-border">
+        <div className="v-cards v-cards-check overflow-x-auto rounded-v border border-v-border">
           <table className="min-w-full text-xs">
             <thead className="bg-v-bg2 text-left text-v-muted">
               <tr>
@@ -101,7 +122,7 @@ function Experiments() {
               {items.map((e) => (
                 <tr key={e.id} className={clsx("border-t border-v-border/60 hover:bg-v-bg3", selected.includes(e.id) && "bg-v-sel/50")}>
                   <td className="px-2 py-row">
-                    <input type="checkbox" checked={selected.includes(e.id)} onChange={() => toggle(e.id)} style={{ accentColor: "var(--v-accent)" }} />
+                    <input type="checkbox" checked={selected.includes(e.id)} aria-label={`Select run ${e.id}`} onChange={() => toggle(e.id)} style={{ accentColor: "var(--v-accent)" }} />
                   </td>
                   <td className="px-3 py-row">
                     <Link href={`/vault/experiments/${e.id}`} data-nav-row className="text-v-fn hover:underline focus:underline focus:outline-none">#{e.id} {e.title}</Link>
@@ -114,12 +135,12 @@ function Experiments() {
                       <Tags tags={e.tags} />
                     </div>
                   </td>
-                  <td className="px-3 py-row">{e.strategy_name ? <Link className="hover:underline" href={`/vault/strategies/${e.strategy_slug}`}>{e.strategy_name}</Link> : <span className="text-v-cmt">—</span>}</td>
+                  <td data-l="strategy" className="px-3 py-row">{e.strategy_name ? <Link className="hover:underline" href={`/vault/strategies/${e.strategy_slug}`}>{e.strategy_name}</Link> : <span className="text-v-cmt">—</span>}</td>
                   <td className="px-3 py-row text-v-muted">{e.run_type} · {e.sample}</td>
                   <td className="px-3 py-row"><VerdictBadge verdict={e.verdict} /></td>
                   {cols.map((k) => {
                     const def = config.metrics.find((m) => m.key === k);
-                    return <td key={k} className={`px-3 py-row text-right tabular-nums ${metricTone(def, e.metrics?.[k]) ?? "text-v-num"}`}>{formatMetric(fmt, def, e.metrics?.[k])}</td>;
+                    return <td key={k} data-l={def?.label} className={`px-3 py-row text-right tabular-nums ${metricTone(def, e.metrics?.[k]) ?? "text-v-num"}`}>{formatMetric(fmt, def, e.metrics?.[k])}</td>;
                   })}
                   <td className="px-3 py-row text-v-muted">{fmt.rel(e.created_at)} <span className="text-v-cmt">· {e.author}</span></td>
                 </tr>
@@ -134,7 +155,7 @@ function Experiments() {
             {config.metrics.map((m) => {
               const on = prefs.experimentColumns.includes(m.key);
               return (
-                <label key={m.key} className="flex cursor-pointer items-center gap-2 text-xs">
+                <label key={m.key} className="v-line flex cursor-pointer items-center gap-2 text-xs">
                   <input
                     type="checkbox"
                     checked={on}

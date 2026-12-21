@@ -18,7 +18,7 @@ type TabId = "results" | "trades" | "robustness" | "notes";
 export default function ExperimentPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
-  const { config, fmt, toast, confirm, canEdit, me, isAdmin, lang } = useVault();
+  const { config, fmt, toast, confirm, copy, canEdit, me, isAdmin, lang } = useVault();
   const say = useSay();
   const { data, error, setData } = useFetch<{ item: Experiment }>(`r/experiments/${id}`);
   const notes = useFetch<{ items: Entry[] }>(`r/entries?experiment_id=${id}`);
@@ -179,7 +179,7 @@ export default function ExperimentPage() {
               </Panel>
               {sides.length > 0 && (
                 <Panel title="long vs short">
-                  <table className="w-full text-xs">
+                  <div className="overflow-x-auto"><table className="v-nowrap w-full text-xs">
                     <thead className="text-left text-v-muted">
                       <tr>
                         <th className="py-1 font-normal">side</th>
@@ -196,7 +196,7 @@ export default function ExperimentPage() {
                         </tr>
                       ))}
                     </tbody>
-                  </table>
+                  </table></div>
                 </Panel>
               )}
               {monthly.years.length > 0 && (
@@ -255,7 +255,7 @@ export default function ExperimentPage() {
               {trades.length === 0 ? (
                 <div className="text-xs text-v-cmt">{lang.comment} no trades</div>
               ) : (
-                <table className="w-full text-xs">
+                <div className="overflow-x-auto"><table className="v-nowrap w-full text-xs">
                   <thead className="text-left text-v-muted">
                     <tr><th className="py-1 font-normal">#</th><th className="font-normal">time</th><th className="font-normal">side</th><th className="font-normal">symbol</th><th className="text-right font-normal">pnl</th><th className="text-right font-normal">equity</th><th className="text-right font-normal">dd</th></tr>
                   </thead>
@@ -275,7 +275,7 @@ export default function ExperimentPage() {
                       );
                     })}
                   </tbody>
-                </table>
+                </table></div>
               )}
             </Panel>
           )}
@@ -369,7 +369,7 @@ export default function ExperimentPage() {
               <div className="flex justify-between"><span className="text-v-muted">author</span><span>{e.author}</span></div>
               <div className="flex justify-between"><span className="text-v-muted">logged</span><span>{fmt.datetime(e.created_at)}</span></div>
               <div className="flex justify-between"><span className="text-v-muted">modified</span><span>{fmt.rel(e.updated_at)}</span></div>
-              <div className="flex justify-between"><span className="text-v-muted">ref</span><button className="text-v-accent hover:underline" onClick={() => { navigator.clipboard.writeText(`[[exp:${e.id}]]`); toast("copied [[exp:" + e.id + "]]", "info"); }}>[[exp:{e.id}]]</button></div>
+              <div className="flex justify-between"><span className="text-v-muted">ref</span><button className="text-v-accent hover:underline" onClick={() => copy(`[[exp:${e.id}]]`, `copied [[exp:${e.id}]]`)}>[[exp:{e.id}]]</button></div>
             </div>
             {e.status !== "complete" && <div className="mt-2"><Chip color="var(--v-warn)">{e.status}</Chip></div>}
           </Panel>

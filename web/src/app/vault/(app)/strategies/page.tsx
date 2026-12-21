@@ -39,7 +39,7 @@ export default function StrategiesPage() {
           </>
         }
       />
-      <div className="mb-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-6">
+      <div className="v-filters mb-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-6">
         <Input className="lg:col-span-2" placeholder="grep -i …" value={q} onChange={(e) => setQ(e.target.value)} />
         <Select value={stage} onChange={setStage} placeholder="stage: *" options={config.stages.map((s) => ({ value: s.id, label: s.label }))} />
         <Select value={status} onChange={setStatus} placeholder="status: *" options={config.statuses} />
@@ -68,7 +68,7 @@ export default function StrategiesPage() {
       ) : items.length === 0 ? (
         <Empty cmd="ls strategies/">{canEdit && <Btn variant="primary" href="/vault/strategies/new">+ create the first strategy</Btn>}</Empty>
       ) : (
-        <div className="overflow-x-auto rounded-v border border-v-border">
+        <div className="v-cards overflow-x-auto rounded-v border border-v-border">
           <table className="min-w-full text-xs">
             <thead className="bg-v-bg2 text-left text-v-muted">
               <tr>
@@ -95,7 +95,7 @@ export default function StrategiesPage() {
                   onClick={() => router.push(`/vault/strategies/${s.slug}`)}
                 >
                   <td className="px-3 py-row">
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
                       {s.pinned && <span className="text-v-warn">★</span>}
                       <Link href={`/vault/strategies/${s.slug}`} className="text-v-fn hover:underline" onClick={(e) => e.stopPropagation()}>
                         {fileName(s.name, lang, prefs.naming)}
@@ -107,13 +107,13 @@ export default function StrategiesPage() {
                     <div className="mt-0.5"><Tags tags={s.tags} onClick={setTag} /></div>
                   </td>
                   <td className="px-3 py-row"><StageBadge stage={s.stage} /></td>
-                  <td className="px-3 py-row text-v-num">P{s.priority}</td>
+                  <td data-l="priority" className="px-3 py-row text-v-num">P{s.priority}</td>
                   <td className="px-3 py-row text-v-type">{s.instruments.join(" ")}</td>
                   <td className="px-3 py-row">{s.timeframe}</td>
                   <td className="px-3 py-row text-v-muted">{s.style}</td>
-                  <td className="px-3 py-row text-right tabular-nums text-v-num">{s.experiment_count}</td>
-                  <td className="px-3 py-row text-right tabular-nums text-v-num">{s.best_sharpe !== null ? fmt.num(s.best_sharpe, 2) : "—"}</td>
-                  <td className="px-3 py-row">{s.owner_name ?? "—"}</td>
+                  <td data-l="runs" className="px-3 py-row text-right tabular-nums text-v-num">{s.experiment_count}</td>
+                  <td data-l="best sharpe" className="px-3 py-row text-right tabular-nums text-v-num">{s.best_sharpe !== null ? fmt.num(s.best_sharpe, 2) : "—"}</td>
+                  <td data-l="owner" className="px-3 py-row">{s.owner_name ?? "—"}</td>
                   <td className="px-3 py-row text-v-muted">{fmt.rel(s.updated_at)}</td>
                 </tr>
               ))}

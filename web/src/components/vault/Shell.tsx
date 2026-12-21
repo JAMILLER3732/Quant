@@ -14,6 +14,9 @@ import type { Strategy } from "@/lib/vault/types";
 import { useVault } from "./VaultContext";
 import { Avatar, Kbd } from "./ui";
 
+// Asks for the plain drawing of a symbol; iPhones otherwise show some as colour emoji.
+const txt = (s: string) => `${s}\uFE0E`;
+
 type NavItem = { href: string; icon: string; label: string; file: string; key: string; admin?: boolean; owner?: boolean };
 
 const NAV: NavItem[] = [
@@ -192,7 +195,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
       {/* title bar */}
       <div className="flex h-8 shrink-0 items-center justify-between gap-2 border-b border-v-border bg-v-bg2 px-2 text-xs">
         <div className="flex min-w-0 items-center gap-2">
-          <button className="md:hidden px-1 text-v-muted" onClick={() => setMobileNav((o) => !o)} aria-label="Toggle navigation">
+          <button className="v-tap md:hidden px-1 text-v-muted" onClick={() => setMobileNav((o) => !o)} aria-label="Toggle navigation">
             ☰
           </button>
           <span className="flex gap-1.5">
@@ -234,7 +237,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
               )}
               style={active(n.href) ? { boxShadow: "inset 2px 0 0 var(--v-accent)" } : undefined}
             >
-              {n.icon}
+              {txt(n.icon)}
             </Link>
           ))}
           <div className="flex-1" />
@@ -243,11 +246,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
           </button>
           <button
             title="Sign out"
-            onClick={async () => {
-              await api("auth/logout", { method: "POST" });
-              router.push("/vault/login");
-              router.refresh();
-            }}
+            onClick={signOut}
             className="h-8 w-8 rounded-v text-v-muted hover:text-v-err"
           >
             ⏻
@@ -331,7 +330,7 @@ function GlobexPill() {
     <span className="vs-pill" title="CME Globex session (holidays not modeled)">
       <span className={clsx("vs-pulse", g?.open && "on")} />
       <span className="truncate text-v-muted">
-        {g && now ? `Globex ${g.label} · NY ${clock("America/New_York", now)}` : "…"}
+        {g && now ? <><span className="max-[820px]:hidden">Globex </span>{`${g.label} · NY ${clock("America/New_York", now)}`}</> : "…"}
       </span>
     </span>
   );
@@ -376,7 +375,7 @@ function SessionChrome({
         <nav className="flex flex-1 flex-col gap-1">
           {navItems.map((n) => (
             <Link key={n.href} href={n.href} title={`${n.label}  (g ${n.key})`} className={clsx("vs-nav", active(n.href) && "on")}>
-              <span className="ic">{n.icon}</span>
+              <span className="ic">{txt(n.icon)}</span>
               <span className="truncate">{n.label}</span>
             </Link>
           ))}
@@ -394,8 +393,8 @@ function SessionChrome({
 
       <div className="flex min-w-0 flex-1 flex-col">
         <main className="vs-main min-h-0 flex-1 overflow-y-auto px-3.5 pb-10 sm:px-6 md:pl-4">
-          <header className="vs-head flex flex-wrap items-center gap-2.5 pt-4 pb-[18px]">
-            <Link href="/vault" className="vs-pill light max-w-[45vw]" aria-label="Dashboard">
+          <header className="vs-head flex items-center gap-2.5 pt-4 pb-[18px]">
+            <Link href="/vault" className="vs-pill light max-w-[45vw] shrink-0" aria-label="Dashboard">
               <b className="truncate">{config.name}</b>
               <span className="dot" />
             </Link>
@@ -407,15 +406,15 @@ function SessionChrome({
                 </Link>
               ))}
             </nav>
-            <div className="ml-auto flex gap-2">
+            <div className="ml-auto flex shrink-0 gap-2">
               <button className="vs-round" title="Search and commands (⌘K)" aria-label="Search" onClick={() => onPalette("")}>
                 ⌕
               </button>
-              <button className="vs-round hidden md:inline-flex" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts" onClick={onHelp}>
+              <button className="vs-round vs-help" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts" onClick={onHelp}>
                 ?
               </button>
               <Link href="/vault/settings" className="vs-round" title="Settings" aria-label="Settings">
-                ⚙
+                {txt("⚙")}
               </Link>
             </div>
           </header>
@@ -426,7 +425,7 @@ function SessionChrome({
       <nav className="vs-tabbar" aria-label="Sections">
         {primary.map((n) => (
           <Link key={n.href} href={n.href} className={clsx(active(n.href) && "on")}>
-            <span className="ic">{n.icon}</span>
+            <span className="ic">{txt(n.icon)}</span>
             <span>{short(n)}</span>
           </Link>
         ))}
@@ -448,7 +447,7 @@ function SessionChrome({
             <div className="grid grid-cols-2 gap-2.5">
               {navItems.map((n) => (
                 <Link key={n.href} href={n.href} className="vs-tile">
-                  <span className="w-5 text-center text-lg" style={{ color: "var(--v-accent)" }}>{n.icon}</span>
+                  <span className="w-5 text-center text-lg" style={{ color: "var(--v-accent)" }}>{txt(n.icon)}</span>
                   <b className="text-sm">{n.label}</b>
                 </Link>
               ))}
@@ -473,7 +472,7 @@ function TreeRow({ pathname, depth, icon, label, href, count, color, onClick, is
       onClick={onClick}
     >
       {isOpen !== undefined ? <span className="w-3 text-v-muted">{isOpen ? "▾" : "▸"}</span> : <span className="w-3" />}
-      {icon && <span style={{ color }}>{icon}</span>}
+      {icon && <span style={{ color }}>{txt(icon)}</span>}
       <span className="truncate" style={color && !icon ? { color } : undefined}>{label}</span>
       {count !== undefined && <span className="ml-auto text-[10px] text-v-muted">{count}</span>}
     </div>
@@ -510,7 +509,7 @@ function Explorer() {
   return (
     <div className="py-2 text-xs select-none">
       <div className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-widest text-v-muted">Explorer</div>
-      <TreeRow pathname={pathname} depth={0} icon="📄" label="README.md" href="/vault" />
+      <TreeRow pathname={pathname} depth={0} icon="⌂" label="README.md" href="/vault" />
       <TreeRow pathname={pathname} depth={0} label="pipeline/" isOpen={!!open.pipeline} onClick={() => toggle("pipeline")} count={strategies.length} />
       {open.pipeline &&
         config.stages.map((s, i) => {
@@ -682,13 +681,13 @@ function Palette({ seed, onClose }: { seed: string; onClose: () => void }) {
   };
   const ICON: Record<string, string> = { strategy: "λ", entry: "✎", experiment: "⚗", dataset: "⛁", library: "ƒ" };
   const items: Cmd[] = [
-    ...(isCmd || !dq.trim() ? [] : results.map((r) => ({ id: `${r.type}:${r.id}`, label: `${ICON[r.type]} ${r.title}`, hint: `${r.type}${r.sub ? ` · ${r.sub}` : ""}`, run: go(HREF[r.type](r)) }))),
+    ...(isCmd || !dq.trim() ? [] : results.map((r) => ({ id: `${r.type}:${r.id}`, label: `${txt(ICON[r.type])} ${r.title}`, hint: `${r.type}${r.sub ? ` · ${r.sub}` : ""}`, run: go(HREF[r.type](r)) }))),
     ...cmdMatches,
   ];
   const selected = Math.min(sel, Math.max(0, items.length - 1));
 
   return (
-    <div className="fixed inset-0 z-[85] flex items-start justify-center bg-black/40 pt-[12vh]" onMouseDown={onClose}>
+    <div className="v-overlay fixed inset-0 z-[85] flex items-start justify-center bg-black/40 pt-[12vh]" onMouseDown={onClose}>
       <div className="w-full max-w-xl overflow-hidden rounded-v border border-v-border bg-v-bg2 shadow-2xl" onMouseDown={(e) => e.stopPropagation()}>
         <input
           autoFocus
@@ -703,21 +702,21 @@ function Palette({ seed, onClose }: { seed: string; onClose: () => void }) {
           placeholder="Search records… or type > for commands"
           className="w-full border-b border-v-border bg-v-bg px-3 py-2 text-sm text-v-fg outline-none placeholder:text-v-cmt"
         />
-        <div className="max-h-[50vh] overflow-y-auto py-1 text-xs">
+        <div className="max-h-[50dvh] overflow-y-auto py-1 text-xs">
           {items.length === 0 && <div className="px-3 py-3 text-v-cmt">{"// no matches"}</div>}
           {items.map((it, i) => (
             <button
               key={it.id}
               onMouseEnter={() => setSel(i)}
               onClick={() => { it.run(); onClose(); }}
-              className={clsx("flex w-full items-center justify-between gap-3 px-3 py-1 text-left", i === selected ? "bg-v-sel text-v-fg" : "text-v-muted")}
+              className={clsx("v-tap flex w-full items-center justify-between gap-3 px-3 py-1 text-left", i === selected ? "bg-v-sel text-v-fg" : "text-v-muted")}
             >
               <span className="truncate">{it.label}</span>
               {it.hint && <span className="shrink-0 text-[10px] text-v-cmt">{it.hint}</span>}
             </button>
           ))}
         </div>
-        <div className="border-t border-v-border px-3 py-1 text-[10px] text-v-cmt">↑↓ navigate · ↵ open · esc close · prefix &gt; for commands</div>
+        <div className="v-keys border-t border-v-border px-3 py-1 text-[10px] text-v-cmt">↑↓ navigate · ↵ open · esc close · prefix &gt; for commands</div>
       </div>
     </div>
   );
@@ -735,11 +734,11 @@ function Help({ onClose }: { onClose: () => void }) {
     ["?", "this help"],
   ];
   return (
-    <div className="fixed inset-0 z-[85] flex items-center justify-center bg-black/40" onClick={onClose}>
+    <div className="v-overlay fixed inset-0 z-[85] flex items-center justify-center overflow-y-auto bg-black/40" onClick={onClose}>
       <div className="w-full max-w-xl rounded-v border border-v-border bg-v-bg2 p-4 text-xs shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <div className="mb-2 text-v-muted">keybindings.json</div>
         {rows.map(([k, d]) => (
-          <div key={k} className="grid grid-cols-[14rem_1fr] gap-2 py-0.5">
+          <div key={k} className="grid gap-x-2 py-0.5 sm:grid-cols-[14rem_1fr]">
             <span className="text-v-str">{k}</span>
             <span className="text-v-fg">{d}</span>
           </div>

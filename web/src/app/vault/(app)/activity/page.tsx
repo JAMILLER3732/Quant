@@ -4,13 +4,13 @@ import { useState } from "react";
 import { useFetch, useTabTitle } from "@/lib/vault/client";
 import type { Activity } from "@/lib/vault/types";
 import { ActivityList } from "@/components/vault/parts";
-import { Loading, PageHeader, Panel, Select } from "@/components/vault/ui";
+import { ErrorBox, Loading, PageHeader, Panel, Select } from "@/components/vault/ui";
 
 export default function ActivityPage() {
   useTabTitle("git.log");
   const [limit, setLimit] = useState("200");
   const [type, setType] = useState("");
-  const { data } = useFetch<{ activity: Activity[] }>(`activity?limit=${limit}`);
+  const { data, error } = useFetch<{ activity: Activity[] }>(`activity?limit=${limit}`);
   const items = (data?.activity ?? []).filter((a) => !type || a.target_type === type);
   return (
     <>
@@ -24,7 +24,7 @@ export default function ActivityPage() {
           </>
         }
       />
-      <Panel>{data ? <ActivityList items={items} /> : <Loading />}</Panel>
+      <Panel>{error ? <ErrorBox error={error} /> : data ? <ActivityList items={items} /> : <Loading />}</Panel>
     </>
   );
 }

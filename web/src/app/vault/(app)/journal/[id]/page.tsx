@@ -15,7 +15,7 @@ import { Avatar, Btn, Chip, ErrorBox, KindBadge, Loading, PageHeader, Panel, Tag
 export default function EntryPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
-  const { config, fmt, toast, confirm, canEdit, me, isAdmin, lang } = useVault();
+  const { config, fmt, toast, confirm, copy, canEdit, me, isAdmin, lang } = useVault();
   const say = useSay();
   const { data, error, setData } = useFetch<{ item: Entry }>(`r/entries/${id}`);
   const [editing, setEditing] = useState(false);
@@ -63,7 +63,7 @@ export default function EntryPage() {
                 setData({ item: r.item });
               }}>{e.pinned ? "☆ unpin" : "★ pin"}</Btn>
             )}
-            <Btn size="sm" onClick={() => { navigator.clipboard.writeText(`[[entry:${e.id}]]`); toast("reference copied: [[entry:" + e.id + "]]", "info"); }}>⧉ ref</Btn>
+            <Btn size="sm" onClick={() => copy(`[[entry:${e.id}]]`, `reference copied: [[entry:${e.id}]]`)}>⧉ ref</Btn>
             {(mine || isAdmin) && (
               <Btn size="sm" variant="danger" onClick={async () => {
                 if (!(await confirm(say(`rm journal/${e.id}.md "${e.title}"?`, `Delete "${e.title}"?`)))) return;

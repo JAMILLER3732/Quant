@@ -25,7 +25,7 @@ export default function ColumnMapper({
             <tr>
               <th className="px-2 py-1.5 text-left font-medium">Column</th>
               <th className="px-2 py-1.5 text-left font-medium">Detected role</th>
-              <th className="px-2 py-1.5 text-left font-medium">Confidence</th>
+              <th className="hidden px-2 py-1.5 text-left font-medium sm:table-cell">Confidence</th>
               <th className="px-2 py-1.5 text-left font-medium">Assign role</th>
             </tr>
           </thead>
@@ -36,12 +36,12 @@ export default function ColumnMapper({
                 <tr key={g.column}>
                   <td className="px-2 py-2 font-medium text-slate-200 whitespace-nowrap">{g.column}</td>
                   <td className="px-2 py-2 text-slate-400 whitespace-nowrap">{g.role}</td>
-                  <td className="px-2 py-2 text-slate-500 whitespace-nowrap">{Math.round(g.confidence * 100)}%</td>
+                  <td className="hidden px-2 py-2 text-slate-500 whitespace-nowrap sm:table-cell">{Math.round(g.confidence * 100)}%</td>
                   <td className="px-2 py-2">
                     <select
                       value={current}
                       onChange={(e) => onChange(g.column, e.target.value)}
-                      className="rounded-md border border-slate-700 bg-slate-950 px-2 py-1 text-slate-100 text-sm focus:border-emerald-400 focus:outline-none"
+                      className="w-32 rounded-md border border-slate-700 bg-slate-950 px-2 py-1 text-slate-100 text-sm sm:w-auto focus:border-emerald-400 focus:outline-none"
                     >
                       {ROLES.map((r) => (
                         <option key={r.value} value={r.value}>

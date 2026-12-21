@@ -10,7 +10,7 @@ import { useVault } from "@/components/vault/VaultContext";
 import { Bars } from "@/components/vault/Charts";
 import Markdown from "@/components/vault/Markdown";
 import { ActivityList, formatMetric, metricTone } from "@/components/vault/parts";
-import { CodeLines, Cmt, K, Loading, N, P, Panel, S, Select, Stat, StageBadge, VerdictBadge, F } from "@/components/vault/ui";
+import { CodeLines, Cmt, ErrorBox, K, Loading, N, P, Panel, S, Select, Stat, StageBadge, VerdictBadge, F } from "@/components/vault/ui";
 
 type Stats = {
   counts: Record<string, number>;
@@ -71,7 +71,7 @@ export default function Dashboard() {
       </Panel>
     ),
     pipeline: (
-      <Panel key="pipeline" title="pipeline funnel" actions={<Link href="/vault/pipeline" className="text-v-accent hover:underline">open board →</Link>}>
+      <Panel key="pipeline" title="pipeline funnel" actions={<Link href="/vault/pipeline" className="v-tap text-v-accent hover:underline">open board →</Link>}>
         {stats.data ? (
           <Bars
             rows={config.stages.map((s) => ({
@@ -140,14 +140,14 @@ export default function Dashboard() {
       </Panel>
     ),
     "recent-entries": (
-      <Panel key="recent-entries" title="recent journal" actions={<Link href="/vault/journal/new" className="text-v-accent hover:underline">+ new</Link>}>
+      <Panel key="recent-entries" title="recent journal" actions={<Link href="/vault/journal/new" className="v-tap text-v-accent hover:underline">+ new</Link>}>
         {entries.data ? (
           entries.data.items.length ? (
             <div className="space-y-1 text-xs">
               {entries.data.items.map((e) => {
                 const k = kindById(config, e.kind);
                 return (
-                  <Link key={e.id} href={`/vault/journal/${e.id}`} className="flex items-center gap-2 truncate hover:text-v-accent">
+                  <Link key={e.id} href={`/vault/journal/${e.id}`} className="v-line flex items-center gap-2 truncate hover:text-v-accent">
                     <span style={{ color: k.color }}>{k.icon}</span>
                     <span className="truncate">{e.title}</span>
                     <span className="ml-auto shrink-0 text-v-cmt">{e.author} · {fmt.rel(e.created_at)}</span>
@@ -173,12 +173,12 @@ export default function Dashboard() {
             return (
               <div className="space-y-1 text-xs">
                 {ps.map((s) => (
-                  <Link key={`s${s.id}`} href={`/vault/strategies/${s.slug}`} className="flex items-center gap-2 hover:text-v-accent">
-                    ★ <span className="truncate">{s.name}</span> <span className="ml-auto"><StageBadge stage={s.stage} /></span>
+                  <Link key={`s${s.id}`} href={`/vault/strategies/${s.slug}`} className="v-line flex min-w-0 items-center gap-2 hover:text-v-accent">
+                    ★ <span className="truncate">{s.name}</span> <span className="ml-auto shrink-0"><StageBadge stage={s.stage} /></span>
                   </Link>
                 ))}
                 {pe.map((e) => (
-                  <Link key={`e${e.id}`} href={`/vault/journal/${e.id}`} className="flex items-center gap-2 hover:text-v-accent">
+                  <Link key={`e${e.id}`} href={`/vault/journal/${e.id}`} className="v-line flex min-w-0 items-center gap-2 hover:text-v-accent">
                     ★ <span className="truncate">{e.title}</span>
                   </Link>
                 ))}
@@ -191,7 +191,7 @@ export default function Dashboard() {
       </Panel>
     ),
     activity: (
-      <Panel key="activity" title="git log --oneline" actions={<Link href="/vault/activity" className="text-v-accent hover:underline">all →</Link>}>
+      <Panel key="activity" title="git log --oneline" actions={<Link href="/vault/activity" className="v-tap text-v-accent hover:underline">all →</Link>}>
         {activity.data ? <ActivityList items={activity.data.activity} /> : <Loading />}
       </Panel>
     ),
@@ -200,8 +200,10 @@ export default function Dashboard() {
   const active = prefs.dashboardWidgets.filter((w) => w.visible && widgets[w.id]);
   const full = new Set(["motd", "stats", "library", "activity"]);
 
+  const failed = stats.error ?? exps.error ?? strategies.error ?? entries.error ?? activity.error;
   return (
     <div className="space-y-5">
+      {failed && <ErrorBox error={failed} />}
       <Panel file="README.md" bodyClass="py-3">
         <CodeLines
           lines={[
@@ -235,7 +237,7 @@ export default function Dashboard() {
       </Panel>
       <div className="grid grid-cols-1 gap-v lg:grid-cols-2">
         {active.map((w) => (
-          <div key={w.id} className={full.has(w.id) ? "lg:col-span-2" : undefined}>
+          <div key={w.id} className={full.has(w.id) ? "min-w-0 lg:col-span-2" : "min-w-0"}>
             {widgets[w.id]}
           </div>
         ))}

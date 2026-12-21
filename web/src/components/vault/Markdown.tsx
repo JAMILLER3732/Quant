@@ -19,9 +19,12 @@ const ROUTES: Record<string, string> = {
   method: "/vault/methodology/",
 };
 
+// Code blocks and `code` come first in the pattern, so a [[ref]] inside them stays as typed.
+const REF = /(^|\n)(```|~~~)[\s\S]*?(?:\n\2|$)|(`+)(?!`)(?:(?!\n\s*\n)[\s\S])*?[^`]\3(?!`)|\[\[([a-z]+):([\w.-]+)(?:\|([^\]]+))?\]\]/gi;
+
 export function expandRefs(md: string): string {
-  return md.replace(/\[\[([a-z]+):([\w.-]+)(?:\|([^\]]+))?\]\]/gi, (m, kind: string, id: string, label?: string) => {
-    const base = ROUTES[kind.toLowerCase()];
+  return md.replace(REF, (m, _nl, _fence, _tick, kind?: string, id?: string, label?: string) => {
+    const base = kind && ROUTES[kind.toLowerCase()];
     if (!base) return m;
     return `[${label ?? `${kind}:${id}`}](${base}${id})`;
   });

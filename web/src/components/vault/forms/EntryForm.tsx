@@ -89,7 +89,7 @@ export default function EntryForm({
                   key={n}
                   type="button"
                   onClick={() => set("confidence", d.confidence === n ? null : n)}
-                  className={`h-6 w-6 rounded-v border text-xs ${d.confidence && n <= d.confidence ? "border-v-accent bg-v-accent text-v-bg" : "border-v-border text-v-muted"}`}
+                  className={`v-tap h-6 w-6 rounded-v border text-xs ${d.confidence && n <= d.confidence ? "border-v-accent bg-v-accent text-v-bg" : "border-v-border text-v-muted"}`}
                 >
                   {n}
                 </button>

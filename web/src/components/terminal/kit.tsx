@@ -4,7 +4,7 @@
 // small display atoms. Charts draw in real pixels from a ResizeObserver, so
 // they stay sharp and readable at any panel size, on a phone or a wide screen.
 
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Component, createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import clsx from "clsx";
 import { byDay, isRth, type Bar } from "@/lib/terminal/quant";
 
@@ -38,23 +38,22 @@ function shared<T>(url: string, ttl: number): Promise<T> {
 }
 
 export function useJson<T>(url: string | null, everyMs = 0, ttl = 15_000) {
-  const [data, setData] = useState<T | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-  const [loading, setLoading] = useState(!!url);
+  // Kept with the URL it came from, so another instrument's data is never shown as this one's.
+  const [res, setRes] = useState<{ url: string | null; data: T | null; err: string | null }>({ url: null, data: null, err: null });
   const [tick, setTick] = useState(0);
   useEffect(() => {
     if (!url) return;
     let alive = true;
     const load = () =>
       shared<T>(url, ttl)
-        .then((j) => { if (alive) { setData(j); setErr(null); } })
-        .catch((e) => alive && setErr(e.message))
-        .finally(() => alive && setLoading(false));
+        .then((j) => { if (alive) setRes({ url, data: j, err: null }); })
+        .catch((e) => { if (alive) setRes((r) => ({ url, data: r.url === url ? r.data : null, err: e.message })); });
     load();
     const t = everyMs ? setInterval(load, everyMs) : undefined;
     return () => { alive = false; if (t) clearInterval(t); };
   }, [url, everyMs, ttl, tick]);
-  return { data, err, loading, reload: () => { if (url) SHARED.delete(url); setTick((x) => x + 1); } };
+  const current = url === null || res.url === url;
+  return { data: current ? res.data : null, err: current ? res.err : null, loading: !current, reload: () => { if (url) SHARED.delete(url); setTick((x) => x + 1); } };
 }
 
 export type Pt = [string, number];
@@ -93,17 +92,18 @@ export function useNow(ms = 1000) {
   return now;
 }
 
-export function useWidth<T extends HTMLElement>(): [React.RefObject<T | null>, number] {
-  const ref = useRef<T>(null);
+/** Measures an element. The element is state, not a ref, so a chart that first
+ * shows "no data" and mounts its box later is still measured and drawn. */
+export function useWidth<T extends HTMLElement>(): [(el: T | null) => void, number, T | null] {
+  const [el, setEl] = useState<T | null>(null);
   const [w, setW] = useState(0);
   useEffect(() => {
-    const el = ref.current;
     if (!el) return;
     const ro = new ResizeObserver(([e]) => setW(Math.floor(e.contentRect.width)));
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
-  return [ref, w];
+  }, [el]);
+  return [setEl, w, el];
 }
 
 /* ---------------- formatting ---------------- */
@@ -177,6 +177,44 @@ export function Seg<T extends string | number>({ value, options, onChange, small
     </div>
   );
 }
+/** A number box you can type freely in ("0.", "-", an empty box); only complete, in-range numbers are passed on. */
+export function NumInput({ value, onChange, min = -Infinity, max = Infinity, int, signed, className }: { value: number; onChange: (v: number) => void; min?: number; max?: number; int?: boolean; signed?: boolean; className?: string }) {
+  const [text, setText] = useState<string | null>(null);
+  return (
+    <input
+      className={clsx("t-input", className)}
+      // the iPhone number pads have no minus key
+      inputMode={signed ? "text" : int ? "numeric" : "decimal"}
+      value={text ?? String(value)}
+      onChange={(e) => {
+        setText(e.target.value);
+        const s = e.target.value.trim().replace(",", ".");
+        const n = Number(s);
+        if (s && Number.isFinite(n) && n >= min && n <= max) onChange(int ? Math.round(n) : n);
+      }}
+      onBlur={() => setText(null)}
+    />
+  );
+}
+/** Keeps a function that fails to draw from taking the other panels down with it. */
+export class PanelBoundary extends Component<{ resetKey: string; children: ReactNode }, { err: string | null }> {
+  state = { err: null as string | null };
+  componentDidUpdate(prev: { resetKey: string }) {
+    if (prev.resetKey !== this.props.resetKey && this.state.err !== null) this.setState({ err: null });
+  }
+  static getDerivedStateFromError(e: unknown) {
+    return { err: e instanceof Error ? e.message : String(e) };
+  }
+  render() {
+    if (this.state.err === null) return this.props.children;
+    return (
+      <div className="t-card flex flex-col items-start gap-2">
+        <span className="text-[13px] text-slate-400">This function could not be drawn: {this.state.err}</span>
+        <button className="t-btn" onClick={() => this.setState({ err: null })}>Try again</button>
+      </div>
+    );
+  }
+}
 export function Note({ children }: { children: ReactNode }) {
   return <p className="t-note">{children}</p>;
 }
@@ -209,7 +247,7 @@ type Line = { values: (number | null)[]; color?: string; name?: string; width?: 
 type Band = { lo: number; hi: number; color?: string; label?: string };
 type Mark = { i: number; price: number; color?: string; up?: boolean };
 
-/** Candles with overlays, an optional lower pane and a profile on the right. Wheel zooms, drag pans. */
+/** Candles with overlays, an optional lower pane and a profile on the right. Wheel or pinch zooms, drag pans, a tap reads one bar. */
 export function Candles({
   bars, height = 320, lines = [], hlines = [], bands = [], marks = [], pane, profile, initial = 160, shade,
 }: {
@@ -218,13 +256,28 @@ export function Candles({
   profile?: { prices: number[]; vols: number[]; step: number; poc?: number; vah?: number; val?: number };
   initial?: number; shade?: (t: number) => string | null;
 }) {
-  const [ref, w] = useWidth<HTMLDivElement>();
+  const [ref, w, el] = useWidth<HTMLDivElement>();
   const [count, setCount] = useState(initial);
   const [off, setOff] = useState(0);
   const [hover, setHover] = useState<number | null>(null);
-  const drag = useRef<{ x: number; off: number } | null>(null);
+  const drag = useRef<{ x: number; off: number; moved: boolean } | null>(null);
+  const touches = useRef(new Map<number, number>());
+  const pinch = useRef<{ gap: number; count: number } | null>(null);
   const n = bars.length;
   const cnt = Math.max(20, Math.min(count, n));
+  // A native listener: React's wheel handler is passive and would scroll the panel as well.
+  useEffect(() => {
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+      const next = Math.max(20, Math.min(n, Math.round(cnt * (e.deltaY > 0 ? 1.15 : 0.87))));
+      if (next === cnt) return; // fully zoomed: let the panel scroll
+      e.preventDefault();
+      setCount(next);
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, [el, cnt, n]);
   const end = Math.max(cnt, n - off), start = Math.max(0, end - cnt);
   const vis = bars.slice(start, end);
   const axisW = w < 420 ? 52 : 64, profW = profile ? Math.min(90, w * 0.16) : 0;
@@ -239,7 +292,18 @@ export function Candles({
   const y = (p: number) => ((hi - p) / (hi - lo)) * mainH;
   const bw = plotW / Math.max(1, vis.length);
   const x = (i: number) => (i - start + 0.5) * bw;
-  const onWheel = (e: React.WheelEvent) => { setCount((c) => Math.max(20, Math.min(n, Math.round(c * (e.deltaY > 0 ? 1.15 : 0.87))))); };
+  const barAt = (e: React.PointerEvent<SVGSVGElement>) => {
+    const px = e.clientX - e.currentTarget.getBoundingClientRect().left;
+    const i = start + Math.floor(px / bw);
+    return px < plotW && i >= start && i < end ? i : null;
+  };
+  const gap = () => { const [a, b] = [...touches.current.values()]; return Math.max(10, Math.abs(a - b)); };
+  const release = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (e.type === "pointerup" && e.pointerType !== "mouse" && drag.current && !drag.current.moved) setHover(barAt(e));
+    touches.current.delete(e.pointerId);
+    pinch.current = null;
+    drag.current = null;
+  };
   const hb = hover !== null ? bars[hover] : bars[n - 1];
   const paneVals = pane ? pane.values.slice(start, end).map((v) => (v === null || !Number.isFinite(v) ? null : v)) : [];
   const pv = paneVals.filter((v): v is number => v !== null);
@@ -248,18 +312,30 @@ export function Candles({
   const pmax = profile ? Math.max(...profile.vols) : 1;
   if (!n) return <Loading text="No bars yet." />;
   return (
-    <div ref={ref} className="t-chart select-none" style={{ minHeight: height + 22 }} onWheel={onWheel}>
+    <div ref={ref} className="t-chart select-none" style={{ minHeight: height + 22 }}>
       {w > 0 && (
         <svg width={w} height={height}
-          onPointerDown={(e) => { drag.current = { x: e.clientX, off }; (e.target as Element).setPointerCapture?.(e.pointerId); }}
-          onPointerUp={() => (drag.current = null)}
-          onPointerLeave={() => { drag.current = null; setHover(null); }}
+          onPointerDown={(e) => {
+            e.currentTarget.setPointerCapture(e.pointerId);
+            if (e.pointerType !== "mouse") touches.current.set(e.pointerId, e.clientX);
+            if (touches.current.size === 2) { pinch.current = { gap: gap(), count: cnt }; drag.current = null; setHover(null); return; }
+            drag.current = { x: e.clientX, off, moved: false };
+          }}
+          onPointerUp={release}
+          onPointerCancel={release}
+          onPointerLeave={(e) => { if (e.pointerType === "mouse") { drag.current = null; setHover(null); } }}
           onPointerMove={(e) => {
-            const r = (e.currentTarget as SVGElement).getBoundingClientRect();
-            const px = e.clientX - r.left;
-            if (drag.current) { setOff(Math.max(0, Math.min(n - cnt, drag.current.off + Math.round((e.clientX - drag.current.x) / bw)))); return; }
-            const i = start + Math.floor(px / bw);
-            setHover(px < plotW && i >= start && i < end ? i : null);
+            if (touches.current.has(e.pointerId)) touches.current.set(e.pointerId, e.clientX);
+            if (pinch.current && touches.current.size === 2) { setCount(Math.max(20, Math.min(n, Math.round((pinch.current.count * pinch.current.gap) / gap())))); return; }
+            if (drag.current) {
+              const dx = e.clientX - drag.current.x;
+              if (!drag.current.moved && Math.abs(dx) < 5) return;
+              drag.current.moved = true;
+              setHover(null);
+              setOff(Math.max(0, Math.min(n - cnt, drag.current.off + Math.round(dx / bw))));
+              return;
+            }
+            if (e.pointerType === "mouse") setHover(barAt(e));
           }}
         >
           {shade && vis.map((b, k) => { const s = shade(b.t); return s ? <rect key={`s${k}`} x={k * bw} y={0} width={bw + 0.5} height={mainH} fill={s} /> : null; })}
@@ -345,13 +421,14 @@ export function Lines({
   const axisW = 54, H = height - 18, pw = Math.max(10, w - axisW);
   const x = (i: number) => (n === 1 ? pw / 2 : (i / (n - 1)) * pw);
   const y = (v: number) => ((hi - v) / (hi - lo)) * H;
+  const read = (e: React.PointerEvent<SVGSVGElement>) => { const i = Math.round(((e.clientX - e.currentTarget.getBoundingClientRect().left) / pw) * (n - 1)); setHover(i >= 0 && i < n ? i : null); };
   const path = (vals: (number | null)[]) => vals.map((v, i) => (v === null || !Number.isFinite(v) ? "" : `${i && vals[i - 1] !== null && Number.isFinite(vals[i - 1] as number) ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`)).join("");
   return (
     <div ref={ref} className="t-chart" style={{ height: height + (legend && series.some((s) => s.name) ? 18 : 0) }}>
       {w > 0 && (
         <svg width={w} height={height}
-          onPointerMove={(e) => { const r = (e.currentTarget as SVGElement).getBoundingClientRect(); const i = Math.round(((e.clientX - r.left) / pw) * (n - 1)); setHover(i >= 0 && i < n ? i : null); }}
-          onPointerLeave={() => setHover(null)}>
+          onPointerDown={read} onPointerMove={read}
+          onPointerLeave={(e) => { if (e.pointerType === "mouse") setHover(null); }}>
           {ticks(lo, hi, Math.max(3, Math.floor(H / 45))).map((v) => <g key={v}><line x1={0} x2={pw} y1={y(v)} y2={y(v)} stroke={C.line} /><text x={pw + 4} y={y(v) + 4} className="t-ax">{yFmt(v)}</text></g>)}
           {zero && <line x1={0} x2={pw} y1={y(0)} y2={y(0)} stroke={C.tx3} />}
           {bands.map((b, i) => {

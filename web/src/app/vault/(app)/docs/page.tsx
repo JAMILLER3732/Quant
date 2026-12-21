@@ -11,7 +11,7 @@ type Tab = "guide" | "api";
 
 export default function DocsPage() {
   useTabTitle("docs.md");
-  const { toast } = useVault();
+  const { copy } = useVault();
   const [tab, setTab] = useState<Tab>("guide");
   const docs = useFetch<{ markdown: string }>(tab === "api" ? "docs?format=json" : null);
   const origin = typeof window !== "undefined" ? window.location.origin : "";
@@ -24,7 +24,7 @@ export default function DocsPage() {
         title="Docs & API"
         sub="how the vault works — for you, your friends, and any AI you connect"
         actions={
-          <Btn size="sm" onClick={async () => { await navigator.clipboard.writeText(aiUrl); toast("link copied — give it to any AI"); }}>
+          <Btn size="sm" onClick={() => copy(aiUrl, "link copied — give it to any AI")}>
             copy AI-readable link
           </Btn>
         }

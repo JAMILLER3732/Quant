@@ -71,7 +71,7 @@ export function PlainAsCode({
           <button
             key={v}
             type="button"
-            className={clsx("rounded px-1.5 py-0.5", view === v ? "bg-v-sel text-v-fg" : "text-v-muted hover:text-v-accent")}
+            className={clsx("v-tap rounded px-1.5 py-0.5", view === v ? "bg-v-sel text-v-fg" : "text-v-muted hover:text-v-accent")}
             onClick={() => {
               setLocal(v);
               if (!initial) setPrefs({ rulesView: v });

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
 import Markdown from "./Markdown";
+import { useIsPhone } from "@/lib/vault/client";
 import { useVault } from "./VaultContext";
 import { Kbd } from "./ui";
 
@@ -17,9 +18,9 @@ const TOOLS: { id: string; label: string; title: string }[] = [
   { id: "task", label: "☐", title: "task" },
   { id: "block", label: "{ }", title: "code block" },
   { id: "table", label: "⊞", title: "table" },
-  { id: "link", label: "🔗", title: "link" },
+  { id: "link", label: "↗", title: "link" },
   { id: "ref", label: "[[ ]]", title: "cross-reference: [[strategy:slug]] [[exp:12]] [[entry:7]] [[data:3]]" },
-  { id: "time", label: "⏱", title: "timestamp" },
+  { id: "time", label: "⏱\uFE0E", title: "timestamp" },
   { id: "math", label: "∑", title: "formula: type it between the $$ signs, e.g. $$average win / average loss$$" },
 ];
 
@@ -28,7 +29,7 @@ export default function MarkdownEditor({
   onChange,
   onSave,
   draftKey,
-  minHeight = 320,
+  minHeight: fullHeight = 320,
   filename = "notes.md",
   templates,
   math = false,
@@ -46,25 +47,42 @@ export default function MarkdownEditor({
   Preview?: React.ComponentType<{ children: string }>;
 }) {
   const { prefs, lang } = useVault();
-  const [mode, setMode] = useState<Mode>(prefs.editorMode);
+  // Side by side needs width: on a phone it opens on "write", with "preview" one tap away.
+  const phone = useIsPhone();
+  const [picked, setMode] = useState<Mode | null>(null);
+  const wanted = picked ?? prefs.editorMode;
+  const mode: Mode = phone && wanted === "split" ? "write" : wanted;
+  const minHeight = phone ? Math.min(fullHeight, 260) : fullHeight;
   const ta = useRef<HTMLTextAreaElement>(null);
   const gutter = useRef<HTMLDivElement>(null);
   const [cursor, setCursor] = useState({ line: 1, col: 1 });
-  const [restored, setRestored] = useState(false);
+  const [initial] = useState(value);
+  const [saved, setSaved] = useState<string | null>(null);
+  const wrote = useRef(false);
 
-  // Autosave drafts to localStorage; offer to restore on mount.
+  // Autosave drafts to localStorage; offer to restore on mount. The offered draft is
+  // held in state, and nothing is written until the text changes, so opening the
+  // editor can't overwrite the very draft it offers.
   useEffect(() => {
     if (!draftKey || !prefs.autosaveDrafts) return;
-    const saved = localStorage.getItem(`vault-draft:${draftKey}`);
+    const s = localStorage.getItem(`vault-draft:${draftKey}`);
     // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage is only readable after mount
-    if (saved && saved !== value && saved.trim()) setRestored(true);
+    if (s && s !== value && s.trim()) setSaved(s);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draftKey]);
   useEffect(() => {
     if (!draftKey || !prefs.autosaveDrafts) return;
-    const t = setTimeout(() => localStorage.setItem(`vault-draft:${draftKey}`, value), 400);
+    if (value === initial && !wrote.current) return;
+    const t = setTimeout(() => {
+      wrote.current = true;
+      try {
+        localStorage.setItem(`vault-draft:${draftKey}`, value);
+      } catch {
+        /* storage full or blocked: the text is still in the editor */
+      }
+    }, 400);
     return () => clearTimeout(t);
-  }, [value, draftKey, prefs.autosaveDrafts]);
+  }, [value, initial, draftKey, prefs.autosaveDrafts]);
 
   const lines = value.split("\n").length;
   const words = value.trim() ? value.trim().split(/\s+/).length : 0;
@@ -113,32 +131,31 @@ export default function MarkdownEditor({
   return (
     <div className="rounded-v border border-v-border bg-v-bg min-w-0">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-v-border bg-v-bg2 px-2 py-1 text-xs">
-        <div className="flex items-center gap-2">
-          <span className="text-v-muted">{filename}</span>
-          {restored && (
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <span className="truncate text-v-muted">{filename}</span>
+          {saved !== null && (
             <button
               type="button"
-              className="text-v-warn underline"
+              className="v-tap text-v-warn underline"
               onClick={() => {
-                const saved = localStorage.getItem(`vault-draft:${draftKey}`);
-                if (saved) onChange(saved);
-                setRestored(false);
+                onChange(saved);
+                setSaved(null);
               }}
             >
               restore unsaved draft?
             </button>
           )}
         </div>
-        <div className="flex flex-wrap items-center gap-0.5">
+        <div className="v-scrollrow flex max-w-full flex-wrap items-center gap-0.5">
           {mode !== "preview" &&
             TOOLS.filter((t) => math || t.id !== "math").map((t) => (
-              <button key={t.id} type="button" title={t.title} onClick={() => runTool(t.id)} className="rounded-v px-1.5 py-0.5 text-v-muted hover:bg-v-bg3 hover:text-v-fg">
+              <button key={t.id} type="button" title={t.title} aria-label={t.title} onClick={() => runTool(t.id)} className="v-tap shrink-0 rounded-v px-1.5 py-0.5 text-v-muted hover:bg-v-bg3 hover:text-v-fg">
                 {t.label}
               </button>
             ))}
           {templates && templates.length > 0 && mode !== "preview" && (
             <select
-              className="ml-1 rounded-v border border-v-border bg-v-bg px-1 py-0.5 text-v-muted"
+              className="ml-1 shrink-0 rounded-v border border-v-border bg-v-bg px-1 py-0.5 text-v-muted"
               value=""
               onChange={(e) => {
                 const t = templates.find((x) => x.label === e.target.value);
@@ -151,13 +168,13 @@ export default function MarkdownEditor({
               ))}
             </select>
           )}
-          <span className="mx-1 h-4 w-px bg-v-border" />
-          {(["write", "split", "preview"] as Mode[]).map((m) => (
+          <span className="mx-1 h-4 w-px shrink-0 bg-v-border" />
+          {(["write", "split", "preview"] as Mode[]).filter((m) => !phone || m !== "split").map((m) => (
             <button
               key={m}
               type="button"
               onClick={() => setMode(m)}
-              className={clsx("rounded-v px-1.5 py-0.5", mode === m ? "bg-v-bg3 text-v-accent" : "text-v-muted hover:text-v-fg")}
+              className={clsx("v-tap shrink-0 rounded-v px-1.5 py-0.5", mode === m ? "bg-v-bg3 text-v-accent" : "text-v-muted hover:text-v-fg")}
             >
               {m}
             </button>

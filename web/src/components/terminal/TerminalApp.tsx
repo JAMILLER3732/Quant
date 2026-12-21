@@ -7,11 +7,12 @@
 // its own panel, so a panel reads the same alone on a phone or in a 2 × 2 grid.
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import clsx from "clsx";
 import { BOARDS, FUNCTIONS, findFn } from "@/lib/terminal/functions";
 import { ORDER, NAMES, current, fmtTime } from "@/lib/terminal/sessions";
-import { DeskCtx, fmtN, jfetch, useBars, useNow, type Desk, type Sym } from "./kit";
+import { DeskCtx, PanelBoundary, fmtN, jfetch, useBars, useNow, type Desk, type Sym } from "./kit";
+import { PHONE } from "@/lib/vault/client";
 import { FnView } from "./views";
 
 type PanelState = { fn: string; sym: Sym; tab: number };
@@ -27,16 +28,14 @@ const initial = (): State => ({
   boards: BOARDS.map((b) => ({ panels: b.panels.map((fn) => ({ fn, sym: "NQ" as Sym, tab: 0 })) })),
 });
 
-/** The most panels the window can show readably. */
+/** The most panels the window can show readably; 0 until the browser has been
+ * measured, so a phone never loads the three panels it will not show. */
 function useFit() {
-  const [fit, setFit] = useState<1 | 2 | 4>(4);
-  useEffect(() => {
-    const f = () => setFit(window.innerWidth <= 820 ? 1 : window.innerWidth <= 1100 ? 2 : 4);
-    f();
-    window.addEventListener("resize", f);
-    return () => window.removeEventListener("resize", f);
-  }, []);
-  return fit;
+  return useSyncExternalStore(
+    (cb) => { window.addEventListener("resize", cb); return () => window.removeEventListener("resize", cb); },
+    (): 0 | 1 | 2 | 4 => (window.matchMedia(PHONE).matches ? 1 : window.innerWidth <= 1100 ? 2 : 4),
+    () => 0 as const
+  );
 }
 
 export default function TerminalApp({ user }: { user: string }) {
@@ -75,6 +74,19 @@ export default function TerminalApp({ user }: { user: string }) {
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
   }, []);
+  // A save or delete that fails inside a view says so instead of doing nothing.
+  const [problem, setProblem] = useState<string | null>(null);
+  useEffect(() => {
+    let t: ReturnType<typeof setTimeout>;
+    const h = (e: PromiseRejectionEvent) => {
+      if (!(e.reason instanceof Error)) return;
+      setProblem(e.reason.message);
+      clearTimeout(t);
+      t = setTimeout(() => setProblem(null), 6000);
+    };
+    window.addEventListener("unhandledrejection", h);
+    return () => { clearTimeout(t); window.removeEventListener("unhandledrejection", h); };
+  }, []);
 
   const board = st.boards[st.board];
   const setPanel = (i: number, p: Partial<PanelState>) =>
@@ -84,17 +96,19 @@ export default function TerminalApp({ user }: { user: string }) {
     });
   const setAllSym = (sym: Sym) => setSt((s) => ({ ...s, boards: s.boards.map((b) => ({ panels: b.panels.map((p) => ({ ...p, sym })) })) }));
   const sym = board.panels[st.active]?.sym ?? "NQ";
-  const now = useNow();
+  // Clocks here show minutes: ticking every second would redraw every chart for nothing.
+  const now = useNow(10_000);
 
   // what fits: the chosen count, capped by the window
-  const eff = Math.min(st.count, fit) as 1 | 2 | 4;
+  const eff = Math.min(st.count, fit) as 0 | 1 | 2 | 4;
   const shown = useMemo(() => {
+    if (eff === 0) return [];
     if (expanded !== null) return [expanded];
     if (eff === 1) return [st.active];
     if (eff === 2) return st.count === 4 ? (st.active < 2 ? [0, 1] : [2, 3]) : [0, 1];
     return [0, 1, 2, 3];
   }, [expanded, eff, st.active, st.count]);
-  const hidden = expanded === null && shown.length < Math.min(st.count === 1 ? 1 : 4, board.panels.length) || fit === 1;
+  const hidden = fit !== 0 && expanded === null && shown.length < Math.min(st.count === 1 ? 1 : 4, board.panels.length) || fit === 1;
 
   const desk: Desk = useMemo(
     () => ({
@@ -112,9 +126,12 @@ export default function TerminalApp({ user }: { user: string }) {
   return (
     <DeskCtx.Provider value={desk}>
       <div className="site-body fixed inset-0 flex flex-col text-slate-100">
-        {/* top bar: one row, scrolls sideways on narrow screens rather than wrapping */}
+        {/* top bar: one row, scrolls sideways on narrow screens rather than wrapping.
+            On a phone held sideways the panel chips share this row. */}
+        <div className="t-top">
         <header className="t-head flex items-center gap-2 overflow-x-auto px-3 pt-2.5 pb-2.5">
-          <Link href="/vault/terminal" className="s-pill light shrink-0" aria-label="Terminal">
+          <Link href="/vault" className="s-round t-phone shrink-0" title="Back to the vault" aria-label="Back to the vault">⌂</Link>
+          <Link href="/vault/terminal" className="s-pill light t-desktop shrink-0" aria-label="Terminal">
             <b>TERMINAL</b>
             <span className="dot" />
           </Link>
@@ -139,8 +156,8 @@ export default function TerminalApp({ user }: { user: string }) {
                 </button>
               ))}
             </div>
-            <button className="s-round" title="Data connections (DATA)" aria-label="Data connections" onClick={() => setPanel(st.active, { fn: "DATA", tab: 0 })}>⛓</button>
-            <Link href="/vault" className="s-round" title="Back to the vault" aria-label="Back to the vault">⌂</Link>
+            <button className="s-round" title="Data connections (DATA)" aria-label="Data connections" onClick={() => setPanel(st.active, { fn: "DATA", tab: 0 })}>{"⛓\uFE0E"}</button>
+            <Link href="/vault" className="s-round t-desktop" title="Back to the vault" aria-label="Back to the vault">⌂</Link>
           </div>
         </header>
 
@@ -154,6 +171,8 @@ export default function TerminalApp({ user }: { user: string }) {
             ))}
           </div>
         )}
+        </div>
+        {problem && <div role="alert" className="mx-3 mb-2 rounded-xl border border-[#ff5fa8]/50 bg-[#ff5fa8]/10 px-3 py-2 text-[13px] text-[#ff5fa8]">{problem}</div>}
 
         <main className={clsx("t-grid min-h-0 flex-1 px-3", `t-n${shown.length}`)}>
           {shown.map((i) => (
@@ -210,7 +229,7 @@ function Quote({ sym }: { sym: Sym }) {
   if (!m || !Number.isFinite(m.last)) return null;
   const ch = m.last - m.prev;
   return (
-    <span className="s-pill shrink-0" title={`${q.data?.source ?? ""}`}>
+    <span className="s-pill t-quote" title={`${q.data?.source ?? ""}`}>
       <b className="tabular-nums text-[#f4b740]">{fmtN(m.last)}</b>
       {Number.isFinite(ch) && <span className={clsx("tabular-nums", ch >= 0 ? "text-[#4fe3f0]" : "text-[#ff5fa8]")}>{ch >= 0 ? "+" : ""}{fmtN(ch)}</span>}
     </span>
@@ -271,7 +290,9 @@ function Panel({ idx, state, active, expanded, onFocus, onChange, onExpand, now 
         </div>
       )}
       <div className="t-body">
-        <FnView code={fn.code} vp={{ sym: state.sym, tab: Math.min(state.tab, (fn.tabs?.length ?? 1) - 1), now, setTab: (t) => onChange({ tab: t }) }} />
+        <PanelBoundary resetKey={`${fn.code}-${state.tab}-${state.sym}`}>
+          <FnView code={fn.code} vp={{ sym: state.sym, tab: Math.min(state.tab, (fn.tabs?.length ?? 1) - 1), now, setTab: (t) => onChange({ tab: t }) }} />
+        </PanelBoundary>
       </div>
     </section>
   );
