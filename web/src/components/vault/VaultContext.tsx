@@ -5,7 +5,7 @@ import type { WorkspaceConfig } from "@/lib/vault/config";
 import { langById, type LangSpec } from "@/lib/vault/lang";
 import { mergePrefs, type Prefs } from "@/lib/vault/prefs";
 import { FONTS, themeById, type ThemeColors } from "@/lib/vault/themes";
-import { api } from "@/lib/vault/client";
+import { api, ApiError, copyText } from "@/lib/vault/client";
 
 export type Me = {
   id: number;
@@ -33,6 +33,8 @@ type Ctx = {
   isAdmin: boolean;
   toast: (text: string, kind?: Toast["kind"]) => void;
   confirm: (text: string, danger?: boolean) => Promise<boolean>;
+  /** Copy to the clipboard and say so (or say that it failed). */
+  copy: (text: string, done?: string) => Promise<void>;
   fmt: Formatters;
 };
 
@@ -130,6 +132,27 @@ export function VaultProvider({
     setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), kind === "err" ? 6000 : 3000);
   }, []);
 
+  const copy = useCallback(
+    async (text: string, done = "copied") => {
+      if (await copyText(text)) toast(done, "info");
+      else toast("Couldn't copy. Select the text and copy it by hand.", "err");
+    },
+    [toast]
+  );
+
+  // A button whose request fails says why instead of silently doing nothing.
+  useEffect(() => {
+    const h = (e: PromiseRejectionEvent) => {
+      const r = e.reason;
+      if (!(r instanceof ApiError || r instanceof TypeError)) return;
+      e.preventDefault();
+      console.warn(r);
+      toast(r instanceof ApiError ? r.message : "Couldn't reach the vault. Check your connection and try again.", "err");
+    };
+    window.addEventListener("unhandledrejection", h);
+    return () => window.removeEventListener("unhandledrejection", h);
+  }, [toast]);
+
   // Prefs apply instantly and persist with a short debounce.
   const setPrefs = useCallback(
     (p: Partial<Prefs>) => {
@@ -203,6 +226,7 @@ export function VaultProvider({
     isAdmin: me.role === "owner" || me.role === "admin",
     toast,
     confirm,
+    copy,
     fmt: makeFormatters(prefs),
   };
 
@@ -220,7 +244,7 @@ export function VaultProvider({
         data-cursor-blink={String(prefs.cursorBlink)}
       >
         {children}
-        <div className="pointer-events-none fixed bottom-8 right-4 z-[90] flex flex-col gap-2">
+        <div className="v-toasts pointer-events-none fixed bottom-8 right-4 z-[90] flex flex-col gap-2" role="status">
           {toasts.map((t) => (
             <div
               key={t.id}
@@ -235,7 +259,7 @@ export function VaultProvider({
           ))}
         </div>
         {confirmReq && (
-          <div className="fixed inset-0 z-[95] flex items-center justify-center bg-black/50" onClick={() => { confirmReq.resolve(false); setConfirmReq(null); }}>
+          <div className="v-overlay fixed inset-0 z-[95] flex items-center justify-center bg-black/50" onClick={() => { confirmReq.resolve(false); setConfirmReq(null); }}>
             <div className="w-full max-w-md rounded-v border border-v-border bg-v-bg2 shadow-2xl" onClick={(e) => e.stopPropagation()}>
               <div className="border-b border-v-border px-4 py-2 text-xs text-v-muted">
                 <span className="text-v-warn">⚠</span> confirm.sh
@@ -248,13 +272,13 @@ export function VaultProvider({
               <div className="flex justify-end gap-2 px-4 pb-4">
                 <button
                   autoFocus
-                  className="rounded-v border border-v-border px-3 py-1 text-xs hover:bg-v-bg3"
+                  className="v-tap rounded-v border border-v-border px-3 py-1 text-xs hover:bg-v-bg3"
                   onClick={() => { confirmReq.resolve(false); setConfirmReq(null); }}
                 >
                   N — cancel
                 </button>
                 <button
-                  className="rounded-v px-3 py-1 text-xs font-semibold text-v-bg"
+                  className="v-tap rounded-v px-3 py-1 text-xs font-semibold text-v-bg"
                   style={{ background: confirmReq.danger ? "var(--v-err)" : "var(--v-accent)" }}
                   onClick={() => { confirmReq.resolve(true); setConfirmReq(null); }}
                 >

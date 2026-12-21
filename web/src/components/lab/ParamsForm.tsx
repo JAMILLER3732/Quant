@@ -127,7 +127,7 @@ function Field({
           min={spec.min ?? undefined}
           max={spec.max ?? undefined}
           step={spec.step ?? (spec.type === "int" ? 1 : 0.01)}
-          onChange={(e) => onChange(spec.type === "int" ? parseInt(e.target.value, 10) : parseFloat(e.target.value))}
+          onChange={(e) => onChange(e.target.value === "" ? "" : spec.type === "int" ? Math.round(Number(e.target.value)) : Number(e.target.value))}
           className="rounded-md border border-slate-700 bg-slate-950 px-2 py-1.5 text-sm text-slate-100 focus:border-emerald-400 focus:outline-none"
         />
       </div>

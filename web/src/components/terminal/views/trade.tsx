@@ -12,7 +12,7 @@ import { EXAMPLES, runScript } from "@/lib/terminal/script";
 import { computeMetrics, equityCurve, histogram } from "@/lib/vault/metrics";
 import {
   BarsGate, C, Candles, Card, Columns, HBars, Lines, Loading, Missing, Note, SERIES, Seg, Source, Stat, Stats, Table,
-  fmtD, fmtN, fmtPct, fmtS, fmtT, jfetch, tone, useBars, useDays, useJson, type BarsRes, type VP,
+  NumInput, fmtD, fmtN, fmtPct, fmtS, fmtT, jfetch, tone, useBars, useDays, useJson, type BarsRes, type VP,
 } from "../kit";
 import { RecordsView } from "./desk";
 import { MULT, downloadText, fwd, sessionVwap, signalHolds, useItems, type Cond, type SignalDef } from "./shared";
@@ -492,7 +492,7 @@ function SignalBuilder({ studies, last, save }: { studies: Study[]; last: number
                 <select className="t-select" value={c.op} onChange={(e) => setConds(conds.map((x, j) => (j === i ? { ...x, op: e.target.value as Cond["op"] } : x)))}>
                   <option value=">">above</option><option value="<">below</option><option value="near">within pts of</option>
                 </select>
-                <input className="t-input !w-24" inputMode="decimal" value={c.v} onChange={(e) => setConds(conds.map((x, j) => (j === i ? { ...x, v: Number(e.target.value) } : x)))} />
+                <NumInput className="!w-24" signed value={c.v} onChange={(v) => setConds(conds.map((x, j) => (j === i ? { ...x, v } : x)))} />
                 <span className="text-slate-500">now {s?.text}</span>
                 <button className="ml-auto text-slate-500 hover:text-[#ff5fa8]" onClick={() => setConds(conds.filter((_, j) => j !== i))}>✕</button>
               </div>
@@ -502,7 +502,7 @@ function SignalBuilder({ studies, last, save }: { studies: Study[]; last: number
           <div className="t-row">
             <Seg value={dir} options={["long", "short"]} onChange={setDir} />
             <span className="text-[12.5px] text-slate-400">hold</span>
-            <input className="t-input !w-20" inputMode="numeric" value={hold} onChange={(e) => setHold(Math.max(1, Math.min(200, Number(e.target.value) || 1)))} />
+            <NumInput className="!w-20" int min={1} max={200} value={hold} onChange={setHold} />
             <span className="text-[12.5px] text-slate-400">bars</span>
           </div>
           <div className="t-row">
@@ -521,7 +521,10 @@ function SignalLive({ items, studies, last, remove }: { items: { id: number; nam
   const rows = (items ?? []).map((s) => ({ s, on: signalHolds(s.data, studies, last) }));
   useEffect(() => {
     for (const { s, on } of rows) {
-      if (on && prev.current[s.id] === false && perm === "granted") new Notification(`Signal: ${s.name}`, { body: `${s.data.dir} · hold ${s.data.hold} bars · price ${fmtN(last)}` });
+      if (on && prev.current[s.id] === false && perm === "granted") {
+        // phones only allow notices from a service worker and throw here
+        try { new Notification(`Signal: ${s.name}`, { body: `${s.data.dir} · hold ${s.data.hold} bars · price ${fmtN(last)}` }); } catch { /* the pill below still turns */ }
+      }
       prev.current[s.id] = !!on;
     }
   });

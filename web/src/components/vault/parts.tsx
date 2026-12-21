@@ -80,7 +80,7 @@ function CustomInput({ field, value, onChange }: { field: CustomField; value: un
               key={o}
               type="button"
               onClick={() => onChange(arr.includes(o) ? arr.filter((x) => x !== o) : [...arr, o])}
-              className={`rounded-v border px-1.5 text-xs ${arr.includes(o) ? "border-v-accent text-v-accent" : "border-v-border text-v-muted"}`}
+              className={`v-tap rounded-v border px-1.5 text-xs ${arr.includes(o) ? "border-v-accent text-v-accent" : "border-v-border text-v-muted"}`}
             >
               {o}
             </button>
@@ -141,30 +141,45 @@ export function CustomFieldsView({ resource, value }: { resource: ResourceKey; v
 }
 
 /* ---------- key/value parameter editor ---------- */
+type ParamRow = { k: string; text: string; v: unknown };
+
+function parseParam(s: string): unknown {
+  if (s === "true") return true;
+  if (s === "false") return false;
+  if (s.trim() !== "" && !isNaN(Number(s))) return Number(s);
+  if (/^[[{]/.test(s.trim())) {
+    try { return JSON.parse(s); } catch { return s; }
+  }
+  return s;
+}
+const paramRows = (value: Record<string, unknown>): ParamRow[] => Object.entries(value).map(([k, v]) => ({ k, v, text: typeof v === "string" ? v : JSON.stringify(v) }));
+
 export function ParamsEditor({ value, onChange }: { value: Record<string, unknown>; onChange: (v: Record<string, unknown>) => void }) {
   const [raw, setRaw] = useState(false);
   const say = useSay();
   const plain = useVault().prefs.plainMode;
   const [text, setText] = useState(() => JSON.stringify(value ?? {}, null, 2));
   const [err, setErr] = useState<string | null>(null);
-  const entries = Object.entries(value ?? {});
-  const parse = (s: string): unknown => {
-    if (s === "true") return true;
-    if (s === "false") return false;
-    if (s.trim() !== "" && !isNaN(Number(s))) return Number(s);
-    if (/^[[{]/.test(s.trim())) {
-      try { return JSON.parse(s); } catch { return s; }
-    }
-    return s;
+  // Rows keep what was typed ("0.", a name shared for a moment with another row);
+  // the record only gets the parsed result. They reload when the value is changed elsewhere.
+  const sig = JSON.stringify(value ?? {});
+  const [st, setSt] = useState(() => ({ sig, rows: paramRows(value ?? {}) }));
+  if (st.sig !== sig) setSt({ sig, rows: paramRows(value ?? {}) });
+  const rows = st.rows;
+  const commit = (next: ParamRow[]) => {
+    const o = Object.fromEntries(next.filter((r) => r.k.trim()).map((r) => [r.k, r.v]));
+    setSt({ sig: JSON.stringify(o), rows: next });
+    onChange(o);
   };
-  const show = (v: unknown) => (typeof v === "string" ? v : JSON.stringify(v));
+  const edit = (i: number, p: Partial<ParamRow>) => commit(rows.map((r, j) => (j === i ? { ...r, ...p } : r)));
+  const twice = rows.find((r, i) => r.k.trim() && rows.findIndex((x) => x.k === r.k) !== i);
   return (
     <div className="space-y-1">
       <div className="flex justify-end">
         {!plain && (
         <button
           type="button"
-          className="text-[11px] text-v-muted hover:text-v-accent"
+          className="v-tap text-[11px] text-v-muted hover:text-v-accent"
           onClick={() => {
             if (!raw) setText(JSON.stringify(value ?? {}, null, 2));
             setRaw(!raw);
@@ -204,36 +219,31 @@ export function ParamsEditor({ value, onChange }: { value: Record<string, unknow
               <span className="w-4" />
             </div>
           )}
-          {entries.length === 0 && plain && <div className="text-[11px] text-v-cmt">e.g. “opening range minutes” = 30, “ATR filter” = 5</div>}
-          {entries.map(([k, v], i) => (
-            <div key={i} className="grid grid-cols-[1fr_auto_1.4fr_auto] items-center gap-1">
-              <Input
-                value={k}
-                onChange={(e) => {
-                  const next = Object.fromEntries(entries.map(([kk, vv], j) => (j === i ? [e.target.value, vv] : [kk, vv])));
-                  onChange(next);
-                }}
-                className="text-v-accent"
-              />
+          {rows.length === 0 && plain && <div className="text-[11px] text-v-cmt">e.g. “opening range minutes” = 30, “ATR filter” = 5</div>}
+          {rows.map((r, i) => (
+            <div key={i} className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1.4fr)_auto] items-center gap-1">
+              <Input value={r.k} aria-label="Setting" onChange={(e) => edit(i, { k: e.target.value })} className="text-v-accent" />
               <P>=</P>
               <Input
-                value={show(v)}
-                onChange={(e) => onChange({ ...value, [k]: parse(e.target.value) })}
-                className={typeof v === "number" ? "text-v-num" : typeof v === "boolean" ? "text-v-kw" : "text-v-str"}
+                value={r.text}
+                aria-label={`Value of ${r.k}`}
+                onChange={(e) => edit(i, { text: e.target.value, v: parseParam(e.target.value) })}
+                className={typeof r.v === "number" ? "text-v-num" : typeof r.v === "boolean" ? "text-v-kw" : "text-v-str"}
               />
-              <button type="button" className="px-1 text-v-muted hover:text-v-err" onClick={() => { const n = { ...value }; delete n[k]; onChange(n); }}>
+              <button type="button" className="v-tap px-1 text-v-muted hover:text-v-err" aria-label={`Remove ${r.k}`} onClick={() => commit(rows.filter((_, j) => j !== i))}>
                 ×
               </button>
             </div>
           ))}
+          {twice && <div className="text-[11px] text-v-warn">“{twice.k}” is there twice; only the last one is saved.</div>}
           <Btn
             size="sm"
             type="button"
             onClick={() => {
-              let i = entries.length + 1;
+              let i = rows.length + 1;
               const base = say("param_", "setting ");
-              while (`${base}${i}` in (value ?? {})) i++;
-              onChange({ ...value, [`${base}${i}`]: "" });
+              while (rows.some((r) => r.k === `${base}${i}`)) i++;
+              commit([...rows, { k: `${base}${i}`, text: "", v: "" }]);
             }}
           >
             {say("+ param", "+ add setting")}
@@ -294,7 +304,7 @@ export function Comments({ type, id }: { type: string; id: number }) {
               <span>{fmt.rel(c.created_at)}</span>
               {(c.created_by === me.id || isAdmin) && (
                 <button
-                  className="ml-auto hover:text-v-err"
+                  className="v-tap ml-auto hover:text-v-err"
                   onClick={async () => {
                     if (!(await confirm("Delete this comment?"))) return;
                     await api(`comments/${c.id}`, { method: "DELETE" });
@@ -368,7 +378,7 @@ export function ActivityList({ items }: { items: Activity[] }) {
           </>
         );
         return (
-          <div key={a.id} className="truncate">
+          <div key={a.id} className="v-logrow truncate">
             {href ? <Link href={href} className="hover:underline">{body}</Link> : body}
           </div>
         );

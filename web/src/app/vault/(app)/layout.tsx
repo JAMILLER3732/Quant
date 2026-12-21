@@ -7,7 +7,7 @@ import { getConfig } from "@/lib/vault/store";
 import { fontVars } from "../fonts";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "vault", description: "Invite-only research log for futures algo development.", robots: { index: false, follow: false } };
+export const metadata: Metadata = { appleWebApp: { capable: true, title: "Vault", statusBarStyle: "black" }, title: "vault", description: "Invite-only research log for futures algo development.", robots: { index: false, follow: false } };
 
 export default async function VaultAppLayout({ children }: { children: React.ReactNode }) {
   const member = await currentMember();

@@ -50,5 +50,5 @@ export async function proxy(req: NextRequest) {
 
 export const config = {
   // Everything except build assets, so standalone mode can cover every page.
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|apple-icon).*)"],
 };

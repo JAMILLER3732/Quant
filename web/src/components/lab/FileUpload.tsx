@@ -42,7 +42,10 @@ export default function FileUpload({
         type="file"
         accept=".csv,.xlsx,.xls"
         className="hidden"
-        onChange={(e) => handleFiles(e.target.files)}
+        onChange={(e) => {
+          handleFiles(e.target.files);
+          e.target.value = ""; // so choosing the same file again (after fixing it) counts as a change
+        }}
       />
       <p className="text-lg font-medium text-slate-100">
         {busy ? "Uploading & analyzing…" : "Drop a CSV or Excel file here, or click to browse"}

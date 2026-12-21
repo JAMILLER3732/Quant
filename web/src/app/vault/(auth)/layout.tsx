@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { fontVars } from "../fonts";
 
-export const metadata: Metadata = { title: "vault · sign in", description: "Invite-only research log for futures algo development.", robots: { index: false, follow: false } };
+export const metadata: Metadata = { appleWebApp: { capable: true, title: "Vault", statusBarStyle: "black" }, title: "vault · sign in", description: "Invite-only research log for futures algo development.", robots: { index: false, follow: false } };
 
 // Unauthenticated vault pages: fixed "Session" palette (no user prefs yet).
 const VARS = {

@@ -35,7 +35,7 @@ export default function Home() {
         <div className="s-kick">
           <b>QUANT</b>QUANTITATIVE FINANCE PORTFOLIO ANALYTICS
         </div>
-        <h1 className="mt-3.5 text-[44px] leading-[1.02] font-bold tracking-[-0.035em] sm:text-[clamp(40px,6.2vw,64px)]">
+        <h1 className="mt-3.5 text-[clamp(36px,11.2vw,44px)] leading-[1.02] font-bold tracking-[-0.035em] sm:text-[clamp(40px,6.2vw,64px)]">
           Upload data.
           <span className="block text-sky-400">Select a methodology.</span>
           <span className="block text-slate-500">Get correct charts.</span>

@@ -51,6 +51,8 @@ export default function AuthForm({ mode }: { mode: Mode }) {
       const next = sp.get("next");
       router.push(next && next.startsWith("/vault") ? next : "/vault");
       router.refresh();
+    } catch {
+      setError("Couldn't reach the vault. Check your connection and try again.");
     } finally {
       setBusy(false);
     }
@@ -108,6 +110,9 @@ export default function AuthForm({ mode }: { mode: Mode }) {
               onChange={(e) => setForm((f) => ({ ...f, username: e.target.value.toLowerCase() }))}
               autoFocus={mode === "login" || (mode === "join" && !!form.code)}
               autoComplete="username"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
             />
           </L>
           {mode !== "login" && (
@@ -132,8 +137,8 @@ export default function AuthForm({ mode }: { mode: Mode }) {
             {busy ? "connecting…" : mode === "login" ? "→ authenticate" : mode === "join" ? "→ accept invite & create account" : "→ initialize vault (owner)"}
           </button>
           <div className="flex justify-between pt-1 text-xs text-v-muted">
-            {mode !== "login" ? <Link href="/vault/login" className="hover:text-v-fg">← have an account? sign in</Link> : <Link href="/vault/join" className="hover:text-v-fg">have an invite code? join →</Link>}
-            <Link href="/" className="hover:text-v-fg">exit</Link>
+            {mode !== "login" ? <Link href="/vault/login" className="v-tap hover:text-v-fg">← have an account? sign in</Link> : <Link href="/vault/join" className="v-tap hover:text-v-fg">have an invite code? join →</Link>}
+            <Link href="/" className="v-tap hover:text-v-fg">exit</Link>
           </div>
         </form>
       </div>

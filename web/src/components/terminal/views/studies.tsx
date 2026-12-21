@@ -11,7 +11,7 @@ import { FEATURES, STUDY_GROUPS, catalogue, context } from "@/lib/terminal/studi
 import { EXAMPLES, FUNCS, runScript } from "@/lib/terminal/script";
 import {
   BarsGate, C, Candles, Card, Columns, HBars, Heat, Lines, Loading, Missing, Note, SERIES, Seg, Source, Stat, Stats, Table,
-  fmtD, fmtN, fmtPct, fmtS, fmtT, useBars, useDesk, useJson, type BarsRes, type VP,
+  NumInput, fmtD, fmtN, fmtPct, fmtS, fmtT, useBars, useDesk, useJson, type BarsRes, type VP,
 } from "../kit";
 import { downloadText, useItems } from "./shared";
 
@@ -498,7 +498,7 @@ export function AlphaView({ sym, tab }: VP) {
                 </div>
               ))}
               <div className="t-row mt-2 text-[12.5px] text-slate-400">
-                hold <input className="t-input !w-16" inputMode="numeric" value={hold} onChange={(e) => setHold(Math.max(1, Number(e.target.value) || 6))} /> bars · act above <input className="t-input !w-20" inputMode="decimal" value={act} onChange={(e) => setAct(Number(e.target.value) || 0.58)} /> · cost <input className="t-input !w-16" inputMode="decimal" value={cost} onChange={(e) => setCost(Number(e.target.value) || 0)} /> pt
+                hold <NumInput className="!w-16" int min={1} max={200} value={hold} onChange={setHold} /> bars · act above <NumInput className="!w-20" min={0.5} max={0.99} value={act} onChange={setAct} /> · cost <NumInput className="!w-16" min={0} value={cost} onChange={setCost} /> pt
                 <button className="t-btn pri" disabled={busy || !feats.length} onClick={run}>{busy ? "Grading…" : "Build and grade"}</button>
               </div>
               <Note>Six time blocks: the model learns on the first four (blocked cross-validation, 12-bar embargo) and is graded only on the last two, which it never saw. Every build you run counts as a trial in the deflation.</Note>

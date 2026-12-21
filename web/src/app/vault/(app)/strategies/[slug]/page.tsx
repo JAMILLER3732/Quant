@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { stageById } from "@/lib/vault/config";
 import { api, emitChange, useFetch, useTabTitle } from "@/lib/vault/client";
 import { fileName, pascal } from "@/lib/vault/lang";
@@ -24,7 +24,7 @@ export default function StrategyPage() {
   const v = useVault();
   const say = useSay();
   const { config, lang, prefs, fmt, toast, confirm, canEdit, me, isAdmin } = v;
-  const { data, error, setData } = useFetch<{ item: Strategy }>(`r/strategies/${slug}`);
+  const { data, error, reload, setData } = useFetch<{ item: Strategy }>(`r/strategies/${slug}`);
   const s = data?.item;
   const exps = useFetch<{ items: Experiment[] }>(s ? `r/experiments?strategy_id=${s.id}&full=1&limit=200` : null);
   const entries = useFetch<{ items: Entry[] }>(s ? `r/entries?strategy_id=${s.id}&limit=200` : null);
@@ -33,18 +33,43 @@ export default function StrategyPage() {
   const [editing, setEditing] = useState(false);
   useTabTitle(s ? fileName(s.name, lang, prefs.naming) : null);
 
-  const patch = async (body: Record<string, unknown>, msg?: string) => {
+  // Throws when the save fails: the edit form relies on that to stay open with the text in it.
+  const save = async (body: Record<string, unknown>, msg?: string) => {
     if (!s) return;
+    const r = await api<{ item: Strategy }>(`r/strategies/${s.id}`, { method: "PATCH", body });
+    setData({ item: r.item });
+    emitChange();
+    history.reload();
+    if (msg) toast(msg);
+    if (r.item.slug !== slug) router.replace(`/vault/strategies/${r.item.slug}`);
+  };
+  const patch = async (body: Record<string, unknown>, msg?: string) => {
     try {
-      const r = await api<{ item: Strategy }>(`r/strategies/${s.id}`, { method: "PATCH", body });
-      setData({ item: r.item });
-      emitChange();
-      history.reload();
-      if (msg) toast(msg);
-      if (r.item.slug !== slug) router.replace(`/vault/strategies/${r.item.slug}`);
+      await save(body, msg);
     } catch (e) {
       toast(e instanceof Error ? e.message : String(e), "err");
     }
+  };
+  // Gate ticks show at once and are saved one after another, so quick taps don't undo each other.
+  const gateQueue = useRef<Promise<unknown>>(Promise.resolve());
+  const latest = useRef<Strategy | undefined>(undefined);
+  useEffect(() => {
+    latest.current = s;
+  }, [s]);
+  const tick = (key: string, on: boolean) => {
+    const cur = latest.current;
+    if (!cur) return;
+    const next = { ...cur, checklist: { ...(cur.checklist ?? {}), [key]: on } };
+    latest.current = next;
+    setData({ item: next });
+    gateQueue.current = gateQueue.current.then(async () => {
+      try {
+        await api(`r/strategies/${cur.id}`, { method: "PATCH", body: { checklist: next.checklist, _silent: true } });
+      } catch (e) {
+        toast(e instanceof Error ? e.message : String(e), "err");
+        reload();
+      }
+    });
   };
 
   const stageIdx = s ? config.stages.findIndex((x) => x.id === s.stage) : -1;
@@ -121,7 +146,7 @@ export default function StrategyPage() {
           draftKey={`strategy:${s.id}`}
           onCancel={() => setEditing(false)}
           onSubmit={async (d) => {
-            await patch(d as Record<string, unknown>, "saved");
+            await save(d as Record<string, unknown>, "saved");
             setEditing(false);
           }}
         />
@@ -134,8 +159,11 @@ export default function StrategyPage() {
         path={["strategies", s.slug]}
         title={
           <span className="flex flex-wrap items-center gap-2">
-            {s.pinned && <span className="text-v-warn">★</span>}
-            {s.name} <StageBadge stage={s.stage} />
+            <span className="min-w-0">
+              {s.pinned && <span className="text-v-warn">★ </span>}
+              {s.name}
+            </span>
+            <StageBadge stage={s.stage} />
             {s.status !== "active" && <Chip color="var(--v-warn)">{s.status}</Chip>}
           </span>
         }
@@ -240,12 +268,12 @@ export default function StrategyPage() {
                       const k = gateKey(st.id, g);
                       const checked = !!s.checklist?.[k];
                       return (
-                        <label key={g} className="flex cursor-pointer items-center gap-2 py-0.5 text-sm">
+                        <label key={g} className="v-line flex cursor-pointer items-center gap-2 py-0.5 text-sm">
                           <input
                             type="checkbox"
                             disabled={!canEdit}
                             checked={checked}
-                            onChange={() => patch({ checklist: { ...(s.checklist ?? {}), [k]: !checked }, _silent: true })}
+                            onChange={() => tick(k, !checked)}
                             style={{ accentColor: "var(--v-ok)" }}
                           />
                           <span className={checked ? "text-v-ok line-through decoration-v-ok/40" : ""}>{g}</span>
@@ -271,7 +299,7 @@ export default function StrategyPage() {
               ) : !exps.data?.items.length ? (
                 <Empty cmd={`ls experiments/ --strategy=${s.slug}`}>{canEdit && <Btn variant="primary" href={`/vault/experiments/new?strategy=${s.id}`}>+ log a run</Btn>}</Empty>
               ) : (
-                <div className="overflow-x-auto rounded-v border border-v-border">
+                <div className="v-cards overflow-x-auto rounded-v border border-v-border">
                   <table className="min-w-full text-xs">
                     <thead className="bg-v-bg2 text-left text-v-muted">
                       <tr>
@@ -295,7 +323,7 @@ export default function StrategyPage() {
                           <td className="px-3 py-row"><VerdictBadge verdict={e.verdict} /></td>
                           {prefs.experimentColumns.map((k) => {
                             const def = config.metrics.find((m) => m.key === k);
-                            return <td key={k} className={`px-3 py-row text-right tabular-nums ${metricTone(def, e.metrics?.[k]) ?? "text-v-num"}`}>{formatMetric(fmt, def, e.metrics?.[k])}</td>;
+                            return <td key={k} data-l={def?.label ?? k} className={`px-3 py-row text-right tabular-nums ${metricTone(def, e.metrics?.[k]) ?? "text-v-num"}`}>{formatMetric(fmt, def, e.metrics?.[k])}</td>;
                           })}
                           <td className="px-3 py-row text-v-muted">{fmt.rel(e.created_at)}</td>
                         </tr>
@@ -350,7 +378,7 @@ export default function StrategyPage() {
                   key={st.id}
                   disabled={!canEdit || st.id === s.stage}
                   onClick={() => patch({ stage: st.id }, `moved to ${st.label}`)}
-                  className="flex w-full items-center gap-2 text-left text-xs disabled:cursor-default"
+                  className="v-line flex w-full items-center gap-2 text-left text-xs disabled:cursor-default"
                 >
                   <span className="w-4 text-center" style={{ color: st.color }}>{i < stageIdx ? "✓" : i === stageIdx ? "▶" : "○"}</span>
                   <span className={st.id === s.stage ? "font-semibold" : i < stageIdx ? "text-v-muted" : "text-v-cmt hover:text-v-fg"} style={st.id === s.stage ? { color: st.color } : undefined}>

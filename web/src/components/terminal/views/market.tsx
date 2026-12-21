@@ -93,6 +93,7 @@ function Positioning({ sym }: { sym: string }) {
   if (c.err) return <Missing text={`CFTC: ${c.err}`} />;
   if (!c.data) return <Loading />;
   const rows = c.data.rows;
+  if (!rows.length) return <Missing text="CFTC: no reports returned." />;
   const net = rows.map((r) => r.net);
   const last = rows[rows.length - 1];
   const h = net.slice(-156);

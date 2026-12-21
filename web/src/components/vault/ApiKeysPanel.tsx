@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { api, useFetch } from "@/lib/vault/client";
 import { useVault } from "./VaultContext";
-import { Btn, C, Field, Input, Panel, Toggle } from "./ui";
+import { Btn, C, ErrorBox, Field, Input, Panel, Toggle } from "./ui";
 
 type KeyRow = {
   id: number; name: string; prefix: string; created_at: string; last_used_at: string | null;
@@ -12,14 +12,14 @@ type KeyRow = {
 };
 
 function CopyBlock({ text, label }: { text: string; label?: string }) {
-  const { toast } = useVault();
+  const { copy } = useVault();
   return (
     <div className="relative">
       {label && <div className="mb-1 text-[11px] text-v-cmt">{label}</div>}
       <pre className="overflow-x-auto whitespace-pre-wrap break-all rounded-v border border-v-border bg-v-bg2 p-2 pr-16 text-[11px] text-v-str">{text}</pre>
       <button
-        className="absolute bottom-1.5 right-1.5 rounded-v border border-v-border bg-v-bg px-1.5 py-0.5 text-[10px] text-v-muted hover:border-v-accent hover:text-v-accent"
-        onClick={async () => { await navigator.clipboard.writeText(text); toast("copied"); }}
+        className="v-tap absolute bottom-1.5 right-1.5 rounded-v border border-v-border bg-v-bg px-1.5 py-0.5 text-[10px] text-v-muted hover:border-v-accent hover:text-v-accent"
+        onClick={() => copy(text)}
       >copy</button>
     </div>
   );
@@ -69,7 +69,7 @@ export default function ApiKeysPanel() {
 
       <Panel title="new key">
         <div className="flex flex-wrap items-end gap-2">
-          <Field label="name" type="str" className="w-64"><Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Claude on my laptop" /></Field>
+          <Field label="name" type="str" className="w-64 max-w-full"><Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Claude on my laptop" /></Field>
           <Btn variant="primary" disabled={busy} onClick={create}>{busy ? "creating…" : "create key"}</Btn>
         </div>
         {fresh && (
@@ -89,8 +89,8 @@ export default function ApiKeysPanel() {
         title={all ? "all keys (admin)" : "your keys"}
         actions={isAdmin && <Toggle checked={all} onChange={setAll} label="show everyone's" />}
       >
-        {!keys.data ? <C>loading…</C> : !keys.data.keys.length ? <C>{"// no keys yet"}</C> : (
-          <table className="w-full text-xs">
+        {keys.error ? <ErrorBox error={keys.error} /> : !keys.data ? <C>loading…</C> : !keys.data.keys.length ? <C>{"// no keys yet"}</C> : (
+          <div className="overflow-x-auto"><table className="v-nowrap w-full text-xs">
             <thead className="text-left text-v-muted">
               <tr><th className="py-1">name</th>{all && <th>member</th>}<th>key</th><th>created</th><th>last used</th><th /></tr>
             </thead>
@@ -115,7 +115,7 @@ export default function ApiKeysPanel() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         )}
       </Panel>
     </div>
