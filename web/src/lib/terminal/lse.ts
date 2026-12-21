@@ -138,3 +138,38 @@ export async function lseQuote(cred: LseCred, sym: string) {
   const last = rows[rows.length - 1], prev = rows[rows.length - 2];
   return { last: Number(last.close), prev: prev ? Number(prev.close) : NaN, at: parseTime(last.time), spark: rows.map((r) => Number(r.close)) };
 }
+
+type LseOpt = { contract_type: string; strike: number; expiry: string; volume_today: number | null; iv: number | null; delta: number | null; gamma: number | null; greeks_underlying_price: number | null; last_price: number | null };
+type LseChainPage = { underlying_price: number | null; contracts: number; returned: number; greeks_as_of: string | null; rows: LseOpt[] };
+
+/**
+ * Option chain from the OPRA tape (us_options) with LSE's Greeks. The tape has
+ * trades only: no open interest and no bid/ask, so the desk weighs by today's
+ * volume (Morphe's default). Greeks are computed twice a day, so they are at
+ * least a session old.
+ */
+export async function lseChain(cred: LseCred, underlying: string, maxExp = 4) {
+  const first = (await call(cred.key, "/v3/options/chain", { underlying, max_dte: "14", limit: "1" })) as LseChainPage;
+  let spot = Number(first.underlying_price ?? first.rows?.[0]?.greeks_underlying_price);
+  if (!Number.isFinite(spot) || spot <= 0) throw new Error(`LSE gave no price for ${underlying}.`);
+  const rows: LseOpt[] = [];
+  const params = { underlying, max_dte: "14", strike_min: String(Math.floor(spot * 0.92)), strike_max: String(Math.ceil(spot * 1.08)), limit: "5000" };
+  for (let offset = 0, page = 0; page < 4; page++) {
+    const p = (await call(cred.key, "/v3/options/chain", { ...params, offset: String(offset) })) as LseChainPage;
+    rows.push(...(p.rows ?? []));
+    offset += p.returned ?? 0;
+    if (!p.returned || offset >= p.contracts) break;
+  }
+  const expiries = [...new Set(rows.map((r) => r.expiry))].sort().slice(0, maxExp);
+  const keep = new Set(expiries);
+  if (!first.underlying_price) {
+    const u = rows.map((r) => Number(r.greeks_underlying_price)).filter((x) => Number.isFinite(x) && x > 0);
+    if (u.length) spot = u[u.length - 1];
+  }
+  const out = rows
+    .filter((r) => keep.has(r.expiry) && r.gamma != null && Number.isFinite(Number(r.gamma)))
+    .map((r) => ({ strike: Number(r.strike), type: (r.contract_type === "put" ? "put" : "call") as "call" | "put", oi: 0, gamma: Number(r.gamma) || 0, delta: Number(r.delta) || 0, iv: Number(r.iv) || 0, bid: 0, ask: 0, volume: Number(r.volume_today) || 0, expiry: r.expiry }));
+  if (!out.length) throw new Error(`LSE has no ${underlying} contracts with Greeks in the next two weeks.`);
+  const asOf = first.greeks_as_of ? first.greeks_as_of.slice(0, 16) + " UTC" : "?";
+  return { underlying, spot, expiries, rows: out, noOi: true, source: `LSE OPRA tape (Greeks as of ${asOf}; no open interest)` };
+}

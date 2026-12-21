@@ -6,7 +6,7 @@
 import { type Bar, synthBars } from "./quant";
 import { credentials, get } from "./feeds";
 import { datasetExists, queryBars } from "@/lib/vault/bars";
-import { lseBars, lseCred, lseQuote } from "./lse";
+import { lseBars, lseChain, lseCred, lseQuote } from "./lse";
 
 const MOCK = process.env.TERMINAL_MOCK === "1"; // local previews without network; never set in production
 const SYMBOL = /^[A-Z0-9^=.-]{1,12}$/;
@@ -175,7 +175,11 @@ export async function options(underlying: string, maxExp = 4) {
   return cached(`opt:${u}:${maxExp}`, 5 * 60_000, async () => {
     if (MOCK) return mockChain(u);
     const cred = await credentials("tradier");
-    if (!cred) throw new Error("Link Tradier in DATA to read option chains.");
+    if (!cred) {
+      const lse = await lseCred().catch(() => null);
+      if (lse) return lseChain(lse, u, maxExp);
+      throw new Error("Link Tradier or London Strategic Edge in DATA to read option chains.");
+    }
     const base = cred.config.env === "sandbox" ? "https://sandbox.tradier.com" : "https://api.tradier.com";
     const h = { Authorization: `Bearer ${cred.key}` };
     const qj = await get(`${base}/v1/markets/quotes?symbols=${u}`, h);

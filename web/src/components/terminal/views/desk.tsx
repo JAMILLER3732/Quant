@@ -14,7 +14,7 @@ import { jfetch, useLive, type Sym } from "../kit";
 
 const lastOf = (pts?: Pt[] | null) => (pts && pts.length ? pts[pts.length - 1] : null);
 const fmtN = (n: number, d = 2) => n.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
-const NEED_NAME: Record<string, string> = { ofr: "OFR stress", treasury: "Treasury yields", effr: "fed funds (EFFR)", prices: "bars", options: "Tradier options" };
+const NEED_NAME: Record<string, string> = { ofr: "OFR stress", treasury: "Treasury yields", effr: "fed funds (EFFR)", prices: "bars", options: "options (Tradier or LSE)" };
 
 export function MenuView({ open }: { open: (code: string) => void }) {
   return (
