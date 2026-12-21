@@ -251,11 +251,18 @@ export function Field({
   className?: string;
 }) {
   const { prefs } = useVault();
+  // A <label> passes a tap on its text to the first control inside it, which may be
+  // a button (remove a tag, set confidence 1). Focus the box instead.
+  const onClick = (e: React.MouseEvent<HTMLLabelElement>) => {
+    if ((e.target as HTMLElement).closest("input,select,textarea,button,a")) return;
+    e.preventDefault();
+    if (!window.getSelection()?.toString()) e.currentTarget.querySelector<HTMLElement>("input,select,textarea")?.focus();
+  };
   if (prefs.plainMode) {
     const p = plainLabel(label);
     const h = p.hint ?? hint;
     return (
-      <label className={clsx("block min-w-0", className)}>
+      <label className={clsx("block min-w-0", className)} onClick={onClick}>
         <div className="mb-1 flex items-baseline justify-between gap-2 text-xs">
           <span className="font-semibold text-v-fg">{p.label}</span>
           <span className="truncate text-[10px] text-v-cmt opacity-70" aria-hidden>
@@ -269,7 +276,7 @@ export function Field({
     );
   }
   return (
-    <label className={clsx("block min-w-0", className)}>
+    <label className={clsx("block min-w-0", className)} onClick={onClick}>
       <div className="mb-1 text-xs">
         <span className="text-v-accent">{label}</span>
         {type && (
@@ -287,9 +294,9 @@ export function Field({
 
 export function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label?: React.ReactNode }) {
   return (
-    <button type="button" onClick={() => onChange(!checked)} className="inline-flex items-center gap-2 text-xs text-left">
+    <button type="button" onClick={() => onChange(!checked)} role="switch" aria-checked={checked} className="v-tap inline-flex items-center gap-2 text-xs text-left">
       <span
-        className={clsx("relative inline-block h-4 w-7 rounded-full border transition-colors", checked ? "border-v-accent bg-v-accent" : "border-v-border bg-v-bg3")}
+        className={clsx("relative inline-block h-4 w-7 shrink-0 rounded-full border transition-colors", checked ? "border-v-accent bg-v-accent" : "border-v-border bg-v-bg3")}
       >
         <span
           className={clsx("absolute top-[1px] h-3 w-3 rounded-full transition-all", checked ? "left-[13px] bg-v-bg" : "left-[1px] bg-v-muted")}
@@ -363,7 +370,7 @@ export function TagInput({ value, onChange, suggestions = [], placeholder }: { v
       {value.map((t) => (
         <span key={t} className="inline-flex items-center gap-1 rounded-v bg-v-bg3 px-1.5 text-xs text-v-type">
           {t}
-          <button type="button" className="text-v-muted hover:text-v-err" onClick={() => onChange(value.filter((x) => x !== t))}>
+          <button type="button" className="v-hit px-1 text-v-muted hover:text-v-err" aria-label={`Remove ${t}`} onClick={() => onChange(value.filter((x) => x !== t))}>
             ×
           </button>
         </span>
@@ -444,14 +451,14 @@ export function Modal({ title, onClose, children, wide }: { title: string; onClo
     return () => window.removeEventListener("keydown", h);
   }, [onClose]);
   return (
-    <div className="fixed inset-0 z-[80] flex items-start justify-center overflow-y-auto bg-black/50 p-4 pt-[10vh]" onMouseDown={onClose}>
+    <div className="v-overlay fixed inset-0 z-[80] flex items-start justify-center overflow-y-auto bg-black/50 p-4 pt-[10vh]" onMouseDown={onClose}>
       <div
         className={clsx("w-full rounded-v border border-v-border bg-v-bg2 shadow-2xl", wide ? "max-w-3xl" : "max-w-lg")}
         onMouseDown={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-v-border px-3 py-1.5 text-xs">
           <span className="text-v-muted">{title}</span>
-          <button className="text-v-muted hover:text-v-err" onClick={onClose}>
+          <button className="v-tap text-v-muted hover:text-v-err" aria-label="Close" onClick={onClose}>
             ✕
           </button>
         </div>
@@ -463,14 +470,19 @@ export function Modal({ title, onClose, children, wide }: { title: string; onClo
 
 export function TabBar<T extends string>({ tabs, value, onChange }: { tabs: { id: T; label: React.ReactNode }[]; value: T; onChange: (v: T) => void }) {
   return (
-    <div className="flex flex-wrap border-b border-v-border text-xs">
+    <div className="v-scrollrow flex flex-wrap border-b border-v-border text-xs" role="tablist">
       {tabs.map((t) => (
         <button
           key={t.id}
           type="button"
-          onClick={() => onChange(t.id)}
+          role="tab"
+          aria-selected={value === t.id}
+          onClick={(e) => {
+            onChange(t.id);
+            e.currentTarget.scrollIntoView({ block: "nearest", inline: "center" });
+          }}
           className={clsx(
-            "-mb-px border-b-2 px-3 py-1.5 transition-colors",
+            "v-tap shrink-0 whitespace-nowrap -mb-px border-b-2 px-3 py-1.5 transition-colors",
             value === t.id ? "border-v-accent text-v-fg" : "border-transparent text-v-muted hover:text-v-fg"
           )}
         >

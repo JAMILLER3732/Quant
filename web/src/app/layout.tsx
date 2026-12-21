@@ -16,6 +16,8 @@ export const metadata: Metadata = {
   title: "Quant Analytics Platform",
   description:
     "Upload portfolio/market data, select a quantitative-finance methodology, and get Python-calculated, mathematically correct charts and statistics.",
+  // Added to an iPhone home screen, it opens full screen under its own name and icon.
+  appleWebApp: { capable: true, title: "Quant", statusBarStyle: "black" },
 };
 
 export const viewport: Viewport = {

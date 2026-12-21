@@ -134,7 +134,7 @@ export default function MorphePage() {
             {data.days.length === 0 ? (
               <Empty cmd="ls data/">Nothing logged yet. Install the extension and open your Morphe tab.</Empty>
             ) : (
-              <table className="w-full text-xs">
+              <div className="overflow-x-auto"><table className="v-nowrap w-full text-xs">
                 <thead className="text-v-muted">
                   <tr className="text-left">
                     <th className="py-1 font-normal">day (New York)</th>
@@ -185,7 +185,7 @@ export default function MorphePage() {
                     </Fragment>
                   ))}
                 </tbody>
-              </table>
+              </table></div>
             )}
           </Panel>
 

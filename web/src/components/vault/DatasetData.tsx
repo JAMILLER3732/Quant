@@ -6,7 +6,7 @@ import { DATA_KINDS, MAX_BARS_PER_UPLOAD, MAX_RECORDS_PER_UPLOAD } from "@/lib/v
 import type { Dataset } from "@/lib/vault/types";
 import { LineChart } from "./Charts";
 import { useVault } from "./VaultContext";
-import { Btn, C, Field, Input, Panel } from "./ui";
+import { Btn, C, ErrorBox, Field, Input, Panel } from "./ui";
 
 type SymRow = { symbol: string; bars?: number; records?: number; first: string; last: string; fields?: string[] };
 type Summary = { bars: SymRow[]; records: SymRow[] };
@@ -123,10 +123,10 @@ export default function DatasetData({ d }: { d: Dataset }) {
   return (
     <Panel title={`stored data — ${kindInfo?.label ?? d.data_kind}`} className="mt-4">
       <div className="space-y-4 text-xs">
-        {!sum.data ? <C>loading…</C> : !rows.length ? (
+        {sum.error ? <ErrorBox error={sum.error} /> : !sum.data ? <C>loading…</C> : !rows.length ? (
           <C>{`// nothing stored yet${canEdit ? " — upload a CSV below, or let Claude do it (Settings → API keys)" : ""}`}</C>
         ) : (
-          <table className="w-full">
+          <div className="overflow-x-auto"><table className="v-nowrap w-full">
             <thead className="text-left text-v-muted">
               <tr><th className="py-1">symbol</th><th>{kind}</th><th>from (UTC)</th><th>to (UTC)</th>{!isBars && <th>fields</th>}<th /></tr>
             </thead>
@@ -166,7 +166,7 @@ export default function DatasetData({ d }: { d: Dataset }) {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         )}
 
         {isBars && sym && closes.length > 1 && (
@@ -185,9 +185,9 @@ export default function DatasetData({ d }: { d: Dataset }) {
               {" "}Leave symbol blank to read it from the file. Timezone = the zone of timestamps that have no offset (exchange time for most platform exports). Big files are sent in pieces automatically; re-uploading the same rows overwrites them.
             </div>
             <div className="flex flex-wrap items-end gap-2">
-              <Field label="file" type="csv"><input ref={fileRef} type="file" accept=".csv,.txt,.tsv,text/csv" className="text-xs" /></Field>
+              <Field label="file" type="csv"><input ref={fileRef} type="file" accept=".csv,.txt,.tsv,text/csv" className="w-full max-w-full text-xs" /></Field>
               <Field label="symbol" type="str" className="w-28"><Input value={upSym} onChange={(e) => setUpSym(e.target.value)} placeholder="ES" /></Field>
-              <Field label="timezone" type="IANA" className="w-52"><Input value={tz} onChange={(e) => setTz(e.target.value)} placeholder="America/Chicago" /></Field>
+              <Field label="timezone" type="IANA" className="w-52 max-w-full"><Input value={tz} onChange={(e) => setTz(e.target.value)} placeholder="America/Chicago" /></Field>
               <Btn variant="primary" disabled={!!busy} onClick={upload}>upload</Btn>
             </div>
           </div>

@@ -5,7 +5,7 @@ import { api, useFetch, useTabTitle } from "@/lib/vault/client";
 import type { MemberLite } from "@/lib/vault/types";
 import { RoleChip } from "@/components/vault/parts";
 import { useVault } from "@/components/vault/VaultContext";
-import { Avatar, Btn, Chip, Field, Input, Loading, PageHeader, Panel, Select } from "@/components/vault/ui";
+import { Avatar, Btn, Chip, ErrorBox, Field, Input, Loading, PageHeader, Panel, Select } from "@/components/vault/ui";
 
 type Invite = {
   id: number;
@@ -22,17 +22,13 @@ type Invite = {
 
 export default function TeamPage() {
   useTabTitle("team.toml");
-  const { me, isAdmin, fmt, toast, confirm, lang } = useVault();
+  const { me, isAdmin, fmt, toast, confirm, copy, lang } = useVault();
   const members = useFetch<{ members: MemberLite[] }>("members");
   const invites = useFetch<{ invites: Invite[] }>(isAdmin ? "invites" : null);
   const [form, setForm] = useState({ role: "member", max_uses: "1", expires_days: "7", note: "" });
   const [fresh, setFresh] = useState<Invite | null>(null);
 
   const link = (code: string) => `${typeof window !== "undefined" ? window.location.origin : ""}/vault/join?code=${code}`;
-  const copy = (s: string, what = "copied") => {
-    navigator.clipboard.writeText(s);
-    toast(what, "info");
-  };
 
   const mint = async () => {
     try {
@@ -63,7 +59,7 @@ export default function TeamPage() {
       <PageHeader path={["team.toml"]} title="team.toml" sub="who has access to the vault" />
       <div className="grid gap-v xl:grid-cols-[minmax(0,1fr)_420px]">
         <Panel title={`[members] (${members.data?.members.length ?? "…"})`}>
-          {!members.data ? <Loading /> : (
+          {members.error ? <ErrorBox error={members.error} /> : !members.data ? <Loading /> : (
             <div className="space-y-2">
               {members.data.members.map((m) => {
                 const canManage = isAdmin && m.role !== "owner" && m.id !== me.id && (me.role === "owner" || m.role !== "admin");
@@ -148,7 +144,7 @@ export default function TeamPage() {
               )}
             </Panel>
             <Panel title={`[invites] (${invites.data?.invites.length ?? "…"})`}>
-              {!invites.data ? <Loading /> : invites.data.invites.length === 0 ? (
+              {invites.error ? <ErrorBox error={invites.error} /> : !invites.data ? <Loading /> : invites.data.invites.length === 0 ? (
                 <div className="text-xs text-v-cmt">{lang.comment} no invites yet</div>
               ) : (
                 <div className="space-y-1.5">
@@ -156,7 +152,7 @@ export default function TeamPage() {
                     const [label, color] = status(i);
                     return (
                       <div key={i.id} className="rounded-v border border-v-border bg-v-bg px-2 py-1.5 text-xs">
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           <code className={label === "active" ? "text-v-str" : "text-v-muted line-through"}>{i.code}</code>
                           <Chip color={color}>{label}</Chip>
                           {label === "active" && (

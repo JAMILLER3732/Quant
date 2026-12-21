@@ -1,6 +1,43 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+
+/** A phone, upright or on its side. Same condition as the phone blocks in globals.css. */
+export const PHONE = "(max-width: 820px), (max-height: 500px) and (pointer: coarse)";
+
+export function useIsPhone(): boolean {
+  return useSyncExternalStore(
+    (cb) => {
+      const m = window.matchMedia(PHONE);
+      m.addEventListener("change", cb);
+      return () => m.removeEventListener("change", cb);
+    },
+    () => window.matchMedia(PHONE).matches,
+    () => false
+  );
+}
+
+/** Copies text; false when the browser refuses, so nobody is told "copied" when nothing was. */
+export async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    // older browsers and pages without clipboard permission
+    const el = document.createElement("textarea");
+    el.value = text;
+    el.style.cssText = "position:fixed;top:0;opacity:0;font-size:16px";
+    document.body.appendChild(el);
+    el.select();
+    try {
+      return document.execCommand("copy");
+    } catch {
+      return false;
+    } finally {
+      el.remove();
+    }
+  }
+}
 
 export class ApiError extends Error {
   constructor(message: string, public status: number) {

@@ -60,13 +60,15 @@ export default function PostEditor({ initial }: { initial: PostFormState }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-      const body = await res.json();
+      const body = await res.json().catch(() => ({}));
       if (!res.ok) {
         setError(body.error || "Save failed.");
         return;
       }
       router.push("/admin");
       router.refresh();
+    } catch {
+      setError("Couldn't reach the site. Your text is still here; check your connection and save again.");
     } finally {
       setSaving(false);
     }
@@ -108,7 +110,7 @@ export default function PostEditor({ initial }: { initial: PostFormState }) {
       )}
 
       {tab === "preview" && (
-        <div className="rounded-xl border border-slate-800 bg-slate-900/40 p-8">
+        <div className="rounded-xl border border-slate-800 bg-slate-900/40 p-4 sm:p-8">
           <article className="prose prose-invert prose-slate max-w-none">
             <p className="text-xs uppercase tracking-wide text-emerald-400 mb-1">{form.category}</p>
             <h1 className="text-3xl font-semibold text-slate-50 mb-2">{form.title || "Untitled post"}</h1>

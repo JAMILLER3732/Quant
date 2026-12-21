@@ -62,6 +62,11 @@ export default function QuantLabPage() {
       setUpload(res);
       setRoleMap(res.role_map);
       setQuality(res.quality_report);
+      // a new file: the last one's method check, results and report no longer apply
+      setSelectedMethodId(null);
+      setRequirements(null);
+      setResult(null);
+      setReportSecurityOptions([]);
       setStep("map");
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "Upload failed.");
@@ -79,6 +84,7 @@ export default function QuantLabPage() {
     try {
       const res = await updateMapping(upload.dataset_id, next);
       setQuality(res.quality_report);
+      if (selectedMethodId) setRequirements(await getRequirements(upload.dataset_id, selectedMethodId));
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "Failed to update mapping.");
     }
@@ -88,6 +94,7 @@ export default function QuantLabPage() {
     if (!upload) return;
     setSelectedMethodId(methodId);
     setResult(null);
+    setRequirements(null);
     setError(null);
     const method = methods.find((m) => m.id === methodId);
     const defaults: Record<string, unknown> = { theme: "professional" };
@@ -119,8 +126,10 @@ export default function QuantLabPage() {
     if (!upload || !selectedMethodId) return;
     setBusy(true);
     setError(null);
+    // a number box left empty falls back to the method's own default
+    const filled = Object.fromEntries(Object.entries(paramValues).filter(([, v]) => v !== ""));
     try {
-      const res = await calculate(upload.dataset_id, selectedMethodId, paramValues);
+      const res = await calculate(upload.dataset_id, selectedMethodId, filled);
       setResult(res);
       setStep("results");
     } catch (e) {
@@ -159,14 +168,14 @@ export default function QuantLabPage() {
 
       {step === "map" && upload && (
         <div className="mt-8 space-y-6">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h1 className="text-2xl font-semibold text-slate-100">
+              <h1 className="text-2xl font-semibold break-words text-slate-100">
                 {upload.filename} — {upload.structure_guess.label}
               </h1>
               <p className="text-slate-400 text-sm mt-1">{upload.structure_guess.description}</p>
             </div>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <button
                 disabled={quality?.has_blocking_errors}
                 onClick={openReportStep}
@@ -257,7 +266,7 @@ export default function QuantLabPage() {
 
       {step === "results" && result && selectedMethod && (
         <div className="mt-8 space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <h1 className="text-2xl font-semibold text-slate-100">{selectedMethod.name} — Results</h1>
             <button
               onClick={() => setStep("method")}

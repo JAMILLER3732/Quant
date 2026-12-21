@@ -30,7 +30,7 @@ export default function ResultsView({ result, methodId }: { result: MethodResult
       )}
 
       <div className="rounded-xl border border-slate-800 bg-slate-900/40 p-4">
-        <div className="flex items-center justify-between mb-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
           <h3 className="font-semibold text-slate-100">Chart</h3>
           <button
             onClick={() =>
@@ -43,7 +43,7 @@ export default function ResultsView({ result, methodId }: { result: MethodResult
         </div>
         <PlotlyChart figure={result.figure as PlotlyFigure} filenameForExport={methodId} className="h-[480px]" />
         <p className="mt-2 text-xs text-slate-500">
-          Use the camera icon in the chart toolbar to export PNG/SVG at high resolution.
+          <span className="pointer-coarse:hidden">Use the camera icon in the chart toolbar to export PNG/SVG at high resolution.</span>
         </p>
       </div>
 
@@ -60,7 +60,7 @@ export default function ResultsView({ result, methodId }: { result: MethodResult
           {Object.entries(result.stats).map(([k, v]) => (
             <div key={k}>
               <dt className="text-xs text-slate-500">{k}</dt>
-              <dd className="text-lg font-semibold text-slate-100">{v === null || v === undefined ? "—" : String(v)}</dd>
+              <dd className="break-words text-lg font-semibold text-slate-100">{v === null || v === undefined ? "—" : String(v)}</dd>
             </div>
           ))}
         </dl>
@@ -68,7 +68,7 @@ export default function ResultsView({ result, methodId }: { result: MethodResult
 
       {secondaryTables.map(([name, rows]) => (
         <div key={name} className="rounded-xl border border-slate-800 bg-slate-900/40 p-4">
-          <div className="flex items-center justify-between mb-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
             <h3 className="font-semibold text-slate-100 capitalize">{name.replace(/_/g, " ")}</h3>
             <button
               onClick={() => downloadTextFile(`${methodId}_${name}.csv`, rowsToCsv(rows), "text/csv")}

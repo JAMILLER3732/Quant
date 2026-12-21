@@ -35,7 +35,7 @@ export default function ExampleMethodCard({
 
   return (
     <div className="rounded-xl border border-slate-800 bg-slate-900/40 overflow-hidden">
-      <div className="p-4 flex items-center justify-between border-b border-slate-800">
+      <div className="p-4 flex items-center justify-between gap-3 border-b border-slate-800">
         <div>
           <p className="text-xs uppercase tracking-wide text-emerald-400">{method.category}</p>
           <h3 className="font-semibold text-slate-100">{method.name}</h3>

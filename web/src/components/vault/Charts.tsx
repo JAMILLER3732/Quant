@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useVault } from "./VaultContext";
 
 export type Series = { name: string; color: string; values: number[] };
@@ -26,6 +26,23 @@ function compact(v: number): string {
   return v.toFixed(a < 10 && a !== 0 ? 2 : 0);
 }
 
+/** Drawing width: 800 units scaled to fit on wide screens; on a phone the real
+ * width in pixels, so axis text stays readable instead of shrinking with the chart. */
+function useDrawWidth(): [(el: HTMLDivElement | null) => void, number] {
+  const [el, setEl] = useState<HTMLDivElement | null>(null);
+  const [w, setW] = useState(800);
+  useEffect(() => {
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => {
+      const px = Math.floor(e.contentRect.width);
+      if (px > 0) setW(px < 640 ? px : 800);
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [el]);
+  return [setEl, w];
+}
+
 /** Multi-series line chart with optional drawdown sub-panel and hover readout. */
 export function LineChart({
   series,
@@ -47,25 +64,29 @@ export function LineChart({
   const { fmt } = useVault();
   const ref = useRef<SVGSVGElement>(null);
   const [hover, setHover] = useState<number | null>(null);
-  const W = 800;
+  const [box, W] = useDrawWidth();
   const ddH = drawdown ? 70 : 0;
   const H = height;
-  const pad = { l: 56, r: 12, t: 10, b: 22 };
+  const pad = { l: W < 640 ? 46 : 56, r: 12, t: 10, b: 22 };
   const mainH = H - ddH - pad.t - pad.b - (drawdown ? 10 : 0);
   const maxLen = Math.max(1, ...series.map((s) => s.values.length));
   const all = series.flatMap((s) => s.values);
-  const lo = Math.min(zeroLine ? 0 : Infinity, ...all);
-  const hi = Math.max(zeroLine ? 0 : -Infinity, ...all);
+  // loops, not Math.min(...all): spreading a very long trade log overflows the stack
+  let lo = zeroLine ? 0 : Infinity, hi = zeroLine ? 0 : -Infinity;
+  for (const v of all) {
+    if (v < lo) lo = v;
+    if (v > hi) hi = v;
+  }
   const yTicks = useMemo(() => niceTicks(lo, hi), [lo, hi]);
   const x = (i: number) => pad.l + (maxLen <= 1 ? 0 : (i / (maxLen - 1)) * (W - pad.l - pad.r));
   const y = (v: number) => pad.t + (hi === lo ? mainH / 2 : (1 - (v - lo) / (hi - lo)) * mainH);
-  const ddLo = drawdown ? Math.min(...drawdown, -1e-9) : 0;
+  const ddLo = drawdown ? drawdown.reduce((a, v) => Math.min(a, v), -1e-9) : 0;
   const ddTop = pad.t + mainH + 10;
   const yd = (v: number) => ddTop + (v / ddLo) * ddH;
 
   if (!all.length) return <div className="py-8 text-center text-xs text-v-cmt">{"// no data to plot"}</div>;
 
-  const onMove = (e: React.MouseEvent) => {
+  const onMove = (e: React.PointerEvent) => {
     const r = ref.current!.getBoundingClientRect();
     const px = ((e.clientX - r.left) / r.width) * W;
     const i = Math.round(((px - pad.l) / (W - pad.l - pad.r)) * (maxLen - 1));
@@ -73,8 +94,8 @@ export function LineChart({
   };
 
   return (
-    <div className="relative w-full">
-      <svg ref={ref} viewBox={`0 0 ${W} ${H}`} className="w-full" style={{ height: "auto" }} onMouseMove={onMove} onMouseLeave={() => setHover(null)}>
+    <div ref={box} className="relative w-full">
+      <svg ref={ref} viewBox={`0 0 ${W} ${H}`} className="w-full" style={{ height: "auto", touchAction: "pan-y" }} onPointerDown={onMove} onPointerMove={onMove} onPointerLeave={(e) => { if (e.pointerType === "mouse") setHover(null); }}>
         {yTicks.map((t) => (
           <g key={t}>
             <line x1={pad.l} x2={W - pad.r} y1={y(t)} y2={y(t)} stroke="var(--v-border)" strokeDasharray={t === 0 ? undefined : "2 4"} />
@@ -149,11 +170,13 @@ export function LineChart({
 }
 
 export function Histogram({ bins, height = 160 }: { bins: { x0: number; x1: number; count: number }[]; height?: number }) {
-  const W = 800, H = height, pad = { l: 36, r: 8, t: 8, b: 20 };
+  const [box, W] = useDrawWidth();
+  const H = height, pad = { l: 36, r: 8, t: 8, b: 20 };
   if (!bins.length) return null;
   const max = Math.max(...bins.map((b) => b.count));
   const bw = (W - pad.l - pad.r) / bins.length;
   return (
+    <div ref={box}>
     <svg viewBox={`0 0 ${W} ${H}`} className="w-full" style={{ height: "auto" }}>
       {bins.map((b, i) => {
         const h = max ? (b.count / max) * (H - pad.t - pad.b) : 0;
@@ -183,6 +206,7 @@ export function Histogram({ bins, height = 160 }: { bins: { x0: number; x1: numb
         {max}
       </text>
     </svg>
+    </div>
   );
 }
 
@@ -204,7 +228,7 @@ export function Bars({ rows }: { rows: { label: React.ReactNode; value: number; 
   return (
     <div className="space-y-1">
       {rows.map((r, i) => (
-        <div key={i} className="grid grid-cols-[minmax(0,10rem)_1fr_2.5rem] items-center gap-2 text-xs">
+        <div key={i} className="grid grid-cols-[minmax(0,min(10rem,42%))_minmax(0,1fr)_2.5rem] items-center gap-2 text-xs">
           <div className="truncate">{r.label}</div>
           <div className="h-3 rounded-v bg-v-bg3 overflow-hidden">
             <div className="h-full" style={{ width: `${(r.value / max) * 100}%`, background: r.color, opacity: 0.8 }} />

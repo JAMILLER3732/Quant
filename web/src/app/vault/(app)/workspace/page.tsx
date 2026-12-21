@@ -25,16 +25,34 @@ function ListEditor<T>({ items, onChange, render, blank, addLabel = "+ add" }: {
       {items.map((it, i) => (
         <div key={i} className="flex gap-2 rounded-v border border-v-border bg-v-bg p-2">
           <div className="flex flex-col gap-0.5 text-xs">
-            <button className="px-1 text-v-muted hover:text-v-fg disabled:opacity-20" disabled={i === 0} onClick={() => move(i, -1)}>▲</button>
+            <button className="v-hit px-1 text-v-muted hover:text-v-fg disabled:opacity-20" disabled={i === 0} onClick={() => move(i, -1)}>▲</button>
             <span className="text-center text-v-cmt">{i}</span>
-            <button className="px-1 text-v-muted hover:text-v-fg disabled:opacity-20" disabled={i === items.length - 1} onClick={() => move(i, 1)}>▼</button>
+            <button className="v-hit px-1 text-v-muted hover:text-v-fg disabled:opacity-20" disabled={i === items.length - 1} onClick={() => move(i, 1)}>▼</button>
           </div>
           <div className="min-w-0 flex-1">{render(it, (v) => onChange(items.map((x, j) => (j === i ? v : x))), i)}</div>
-          <button className="self-start px-1 text-v-muted hover:text-v-err" title="remove" onClick={() => onChange(items.filter((_, j) => j !== i))}>✕</button>
+          <button className="v-tap self-start px-1 text-v-muted hover:text-v-err" title="remove" onClick={() => onChange(items.filter((_, j) => j !== i))}>✕</button>
         </div>
       ))}
       <Btn size="sm" onClick={() => onChange([...items, blank()])}>{addLabel}</Btn>
     </div>
+  );
+}
+
+/** An id box: tidies to kebab-case or snake_case as you type, but lets you type the separator first. */
+function IdInput({ value, style, onChange, disabled }: { value: string; style: "kebab" | "snake"; onChange: (v: string) => void; disabled?: boolean }) {
+  const [text, setText] = useState<string | null>(null);
+  const tidy = (s: string) => (/[a-z0-9]/i.test(s) ? caseName(s, style) : ""); // blank stays blank (saving asks for an id)
+  return (
+    <Input
+      value={text !== null && tidy(text) === value ? text : value}
+      disabled={disabled}
+      autoCapitalize="none"
+      onChange={(e) => {
+        setText(e.target.value);
+        onChange(tidy(e.target.value));
+      }}
+      onBlur={() => setText(null)}
+    />
   );
 }
 
@@ -158,7 +176,7 @@ export default function WorkspacePage() {
               render={(s, setS) => (
                 <div className="grid gap-2 md:grid-cols-6">
                   <Field label="id" type="slug" className="md:col-span-1" hint={`${(strategies.data?.items ?? []).filter((x) => x.stage === s.id).length} strategies`}>
-                    <Input value={s.id} onChange={(e) => setS({ ...s, id: caseName(e.target.value, "kebab") || e.target.value })} />
+                    <IdInput style="kebab" value={s.id} onChange={(id) => setS({ ...s, id })} />
                   </Field>
                   <Field label="label" className="md:col-span-2"><Input value={s.label} onChange={(e) => setS({ ...s, label: e.target.value })} /></Field>
                   <Field label="color" className="md:col-span-1"><input type="color" value={s.color} onChange={(e) => setS({ ...s, color: e.target.value })} /></Field>
@@ -181,7 +199,7 @@ export default function WorkspacePage() {
               addLabel="+ kind"
               render={(k, setK) => (
                 <div className="grid gap-2 md:grid-cols-6">
-                  <Field label="id" type="slug"><Input value={k.id} onChange={(e) => setK({ ...k, id: caseName(e.target.value, "kebab") || e.target.value })} /></Field>
+                  <Field label="id" type="slug"><IdInput style="kebab" value={k.id} onChange={(id) => setK({ ...k, id })} /></Field>
                   <Field label="icon" type="emoji"><Input value={k.icon} onChange={(e) => setK({ ...k, icon: e.target.value })} /></Field>
                   <Field label="label" className="md:col-span-2"><Input value={k.label} onChange={(e) => setK({ ...k, label: e.target.value })} /></Field>
                   <Field label="color"><input type="color" value={k.color} onChange={(e) => setK({ ...k, color: e.target.value })} /></Field>
@@ -202,8 +220,8 @@ export default function WorkspacePage() {
               onChange={(v) => set("verdicts", v)}
               blank={() => ({ id: `verdict-${draft.verdicts.length + 1}`, label: "New", color: "#a9b1d6" })}
               render={(x, setX) => (
-                <div className="grid grid-cols-4 gap-2">
-                  <Field label="id"><Input value={x.id} onChange={(e) => setX({ ...x, id: caseName(e.target.value, "kebab") || e.target.value })} /></Field>
+                <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+                  <Field label="id"><IdInput style="kebab" value={x.id} onChange={(id) => setX({ ...x, id })} /></Field>
                   <Field label="label"><Input value={x.label} onChange={(e) => setX({ ...x, label: e.target.value })} /></Field>
                   <Field label="color"><input type="color" value={x.color} onChange={(e) => setX({ ...x, color: e.target.value })} /></Field>
                   <div className="flex items-end"><Chip color={x.color}>{x.label}</Chip></div>
@@ -281,7 +299,7 @@ export default function WorkspacePage() {
               addLabel="+ metric"
               render={(m, setM) => (
                 <div className="grid items-end gap-2 md:grid-cols-5">
-                  <Field label="key" type={m.builtin ? "builtin" : "str"}><Input value={m.key} disabled={m.builtin} onChange={(e) => setM({ ...m, key: caseName(e.target.value, "snake") })} /></Field>
+                  <Field label="key" type={m.builtin ? "builtin" : "str"}><IdInput style="snake" value={m.key} disabled={m.builtin} onChange={(key) => setM({ ...m, key })} /></Field>
                   <Field label="label"><Input value={m.label} onChange={(e) => setM({ ...m, label: e.target.value })} /></Field>
                   <Field label="format"><Select value={m.format} onChange={(v) => setM({ ...m, format: v as MetricDef["format"] })} options={["money", "pct", "ratio", "int", "num"]} /></Field>
                   <Toggle checked={m.higherIsBetter} onChange={(v) => setM({ ...m, higherIsBetter: v })} label={m.higherIsBetter ? "higher is better" : "lower is better"} />
@@ -304,7 +322,7 @@ export default function WorkspacePage() {
               addLabel={`+ field on ${cfResource}`}
               render={(f, setF) => (
                 <div className="grid items-end gap-2 md:grid-cols-6">
-                  <Field label="key" type="snake_case"><Input value={f.key} onChange={(e) => setF({ ...f, key: caseName(e.target.value, "snake") })} /></Field>
+                  <Field label="key" type="snake_case"><IdInput style="snake" value={f.key} onChange={(key) => setF({ ...f, key })} /></Field>
                   <Field label="label" className="md:col-span-2"><Input value={f.label} onChange={(e) => setF({ ...f, label: e.target.value })} /></Field>
                   <Field label="type">
                     <Select value={f.type} onChange={(v) => setF({ ...f, type: v as CustomFieldType })} options={["text", "longtext", "number", "select", "multiselect", "bool", "date", "url"]} />
@@ -361,10 +379,7 @@ export default function WorkspacePage() {
 
 function ListText({ value, onChange }: { value: string[]; onChange: (v: string[]) => void }) {
   const [text, setText] = useState(value.join("\n"));
-  const [base, setBase] = useState(value);
-  if (base !== value) {
-    setBase(value);
-    setText(value.join("\n"));
-  }
-  return <Textarea rows={Math.min(14, Math.max(4, value.length + 1))} value={text} onChange={(e) => setText(e.target.value)} onBlur={() => onChange(lines(text))} />;
+  // follow outside changes (revert, import) without fighting what is being typed
+  if (lines(text).join("\n") !== lines(value.join("\n")).join("\n")) setText(value.join("\n"));
+  return <Textarea rows={Math.min(14, Math.max(4, value.length + 1))} value={text} onChange={(e) => { setText(e.target.value); onChange(lines(e.target.value)); }} />;
 }

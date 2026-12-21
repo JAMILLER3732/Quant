@@ -21,7 +21,7 @@ export default function DatasetsPage() {
     <>
       <PageHeader path={["datasets"]} title={`datasets/ (${items.length})`} sub="shared market data — any member can use or download anyone's data" actions={canEdit && <Btn variant="primary" href="/vault/datasets/new">+ register dataset</Btn>} />
       <StorageMeter />
-      <div className="mb-4 grid gap-2 sm:grid-cols-4">
+      <div className="v-filters mb-4 grid gap-2 sm:grid-cols-4">
         <Input className="sm:col-span-2" placeholder="grep …" value={q} onChange={(e) => setQ(e.target.value)} />
         <Select value={vendor} onChange={setVendor} placeholder="vendor: *" options={config.vendors} />
         <Select value={symbol} onChange={setSymbol} placeholder="symbol: *" options={config.instruments.map((i) => i.symbol)} />
@@ -30,7 +30,7 @@ export default function DatasetsPage() {
       {loading && !data ? <Loading /> : items.length === 0 ? (
         <Empty cmd="ls datasets/">{canEdit && <Btn variant="primary" href="/vault/datasets/new">+ register a dataset</Btn>}</Empty>
       ) : (
-        <div className="overflow-x-auto rounded-v border border-v-border">
+        <div className="v-cards overflow-x-auto rounded-v border border-v-border">
           <table className="min-w-full text-xs">
             <thead className="bg-v-bg2 text-left text-v-muted">
               <tr>{["name", "kind", "vendor", "symbols", "stored rows", "bars", "roll / adjustment", "range", "runs", "added"].map((h) => <th key={h} className="px-3 py-1.5 font-normal">{h}</th>)}</tr>
@@ -42,11 +42,11 @@ export default function DatasetsPage() {
                   <td className="px-3 py-row text-v-kw">{d.data_kind ?? "ohlcv"}</td>
                   <td className="px-3 py-row">{d.vendor || "—"}</td>
                   <td className="px-3 py-row text-v-type">{d.symbols.join(" ")}</td>
-                  <td className="px-3 py-row text-right text-v-num">{(d.stored_rows ?? 0).toLocaleString()}</td>
-                  <td className="px-3 py-row">{[d.bar_type, d.resolution].filter(Boolean).join(" · ") || "—"}</td>
-                  <td className="px-3 py-row text-v-muted">{[d.roll_method, d.adjustment].filter(Boolean).join(" / ") || "—"}</td>
-                  <td className="px-3 py-row text-v-muted">{d.start_date || d.end_date ? `${d.start_date ?? "?"} → ${d.end_date ?? "?"}` : "—"}</td>
-                  <td className="px-3 py-row text-right text-v-num">{d.experiment_count}</td>
+                  <td data-l="stored rows" className="px-3 py-row text-right text-v-num">{(d.stored_rows ?? 0).toLocaleString()}</td>
+                  <td data-l="bars" className="px-3 py-row">{[d.bar_type, d.resolution].filter(Boolean).join(" · ") || "—"}</td>
+                  <td data-l="roll" className="px-3 py-row text-v-muted">{[d.roll_method, d.adjustment].filter(Boolean).join(" / ") || "—"}</td>
+                  <td data-l="range" className="px-3 py-row text-v-muted">{d.start_date || d.end_date ? `${d.start_date ?? "?"} → ${d.end_date ?? "?"}` : "—"}</td>
+                  <td data-l="runs" className="px-3 py-row text-right text-v-num">{d.experiment_count}</td>
                   <td className="px-3 py-row text-v-muted">{fmt.rel(d.created_at)} · {d.author}</td>
                 </tr>
               ))}

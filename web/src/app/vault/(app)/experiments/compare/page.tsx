@@ -9,14 +9,14 @@ import type { Experiment } from "@/lib/vault/types";
 import { LineChart, seriesColor } from "@/components/vault/Charts";
 import { formatMetric } from "@/components/vault/parts";
 import { useVault } from "@/components/vault/VaultContext";
-import { Empty, Loading, PageHeader, Panel, Toggle, VerdictBadge } from "@/components/vault/ui";
+import { Empty, ErrorBox, Loading, PageHeader, Panel, Toggle, VerdictBadge } from "@/components/vault/ui";
 
 function Compare() {
   useTabTitle("diff.patch");
   const sp = useSearchParams();
   const ids = (sp.get("ids") ?? "").split(",").filter((x) => /^\d+$/.test(x));
   const { config, fmt, lang } = useVault();
-  const { data } = useFetch<{ items: Experiment[] }>(ids.length ? `r/experiments?ids=${ids.join(",")}&full=1` : null);
+  const { data, error } = useFetch<{ items: Experiment[] }>(ids.length ? `r/experiments?ids=${ids.join(",")}&full=1` : null);
   const [normalize, setNormalize] = useState(false);
   const runs = useMemo(() => {
     const m = new Map((data?.items ?? []).map((e) => [String(e.id), e]));
@@ -36,6 +36,7 @@ function Compare() {
   const metricKeys = config.metrics.filter((m) => runs.some((r) => r.metrics?.[m.key] !== undefined && r.metrics?.[m.key] !== null));
 
   if (!ids.length) return <Empty cmd="git diff run_a run_b">select runs on the experiments page, then compare</Empty>;
+  if (error) return <ErrorBox error={error} />;
   if (!data) return <Loading what="diff" />;
 
   return (
@@ -97,7 +98,7 @@ function Compare() {
           {paramKeys.length === 0 ? (
             <div className="text-xs text-v-cmt">{lang.comment} no params recorded</div>
           ) : (
-            <table className="min-w-full text-xs">
+            <div className="overflow-x-auto"><table className="min-w-full text-xs">
               <tbody>
                 {paramKeys.map((k) => {
                   const vals = runs.map((r) => JSON.stringify(r.params?.[k] ?? null));
@@ -112,7 +113,7 @@ function Compare() {
                   );
                 })}
               </tbody>
-            </table>
+            </table></div>
           )}
         </Panel>
       </div>
