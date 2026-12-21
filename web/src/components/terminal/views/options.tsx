@@ -12,19 +12,20 @@ import type { OptRow } from "@/lib/terminal/quant";
 import { C, Card, HBars, Lines, Loading, Missing, Note, Seg, Source, Stat, Stats, Table, fmtN, fmtPct, useBars, useJson, type VP } from "../kit";
 import { MULT } from "./shared";
 
-type Chain = { underlying: string; spot: number; expiries: string[]; rows: (OptRow & { volume: number; bid: number; ask: number; iv: number; delta: number })[]; source: string };
+type Chain = { underlying: string; spot: number; expiries: string[]; rows: (OptRow & { volume: number; bid: number; ask: number; iv: number; delta: number })[]; source: string; noOi?: boolean };
 const UNDER: Record<string, string[]> = { NQ: ["QQQ", "NDX"], ES: ["SPY", "SPX"] };
 const years = (e: string) => Math.max(1 / (365 * 6), (Date.parse(`${e}T20:00:00Z`) - Date.now()) / (365 * 864e5));
 
 export function OptionsView({ sym, tab }: VP) {
   const [u, setU] = useState(UNDER[sym]?.[0] ?? "QQQ");
   const und = UNDER[sym]?.includes(u) ? u : UNDER[sym]?.[0] ?? "QQQ";
-  const [w, setW] = useState<"oi" | "volume">("oi");
+  const [wPick, setW] = useState<"oi" | "volume">("oi");
   const [exp, setExp] = useState<"all" | "0">("all");
   const ch = useJson<Chain>(`/api/vault/terminal/market?kind=options&u=${und}`, 5 * 60_000, 60_000);
   const fut = useBars(sym, "5m", "5d");
   const F = fut.data?.meta.last ?? NaN;
   const c = ch.data;
+  const w = c?.noOi ? "volume" : wPick; // a trades-only tape (LSE) has no open interest
   const rows = useMemo(() => (!c ? [] : exp === "0" ? c.rows.filter((r) => r.expiry === c.expiries[0]) : c.rows), [c, exp]);
   const g = useMemo(() => (c ? q.gex(rows, c.spot, w) : null), [rows, c, w]);
   if (ch.err && !c) return <Missing text={`Options: ${ch.err}`} />;
@@ -46,7 +47,7 @@ export function OptionsView({ sym, tab }: VP) {
   const header = (
     <div className="t-row">
       <Seg small value={und} options={UNDER[sym] ?? ["QQQ"]} onChange={setU} />
-      <Seg small value={w} options={[["oi", "Open interest"], ["volume", "Volume"]]} onChange={setW} />
+      {c.noOi ? <span className="text-[11px] text-slate-400">{c.rows.some((r) => r.volume > 0) ? "weighted by volume" : "no option trades yet today: positioning fills in once the session trades"}</span> : <Seg small value={w} options={[["oi", "Open interest"], ["volume", "Volume"]]} onChange={setW} />}
       <Seg small value={exp} options={[["all", `${c.expiries.length} expiries`], ["0", "Nearest"]]} onChange={setExp} />
     </div>
   );
@@ -96,8 +97,13 @@ export function OptionsView({ sym, tab }: VP) {
       <>
         {header}
         <Table
-          head={["Call bid/ask", "Call IV", "Call OI", "Strike", sym, "Put OI", "Put IV", "Put bid/ask"]}
-          rows={ks.map((k) => { const cc = get(k, "call"), p = get(k, "put"); return [cc ? `${fmtN(cc.bid)} / ${fmtN(cc.ask)}` : "—", fmtPct(cc?.iv ?? NaN), (cc?.oi ?? 0).toLocaleString(), <b key="k" className={Math.abs(k - S) < S * 0.001 ? "text-[#f4b740]" : ""}>{fmtN(k)}</b>, fmtN(toF(k), 0), (p?.oi ?? 0).toLocaleString(), fmtPct(p?.iv ?? NaN), p ? `${fmtN(p.bid)} / ${fmtN(p.ask)}` : "—"]; })}
+          head={c.noOi ? ["Call delta", "Call IV", "Call vol", "Strike", sym, "Put vol", "Put IV", "Put delta"] : ["Call bid/ask", "Call IV", "Call OI", "Strike", sym, "Put OI", "Put IV", "Put bid/ask"]}
+          rows={ks.map((k) => {
+            const cc = get(k, "call"), p = get(k, "put");
+            const strike = <b key="k" className={Math.abs(k - S) < S * 0.001 ? "text-[#f4b740]" : ""}>{fmtN(k)}</b>;
+            if (c.noOi) return [fmtN(cc?.delta ?? NaN, 2), fmtPct(cc?.iv ?? NaN), (cc?.volume ?? 0).toLocaleString(), strike, fmtN(toF(k), 0), (p?.volume ?? 0).toLocaleString(), fmtPct(p?.iv ?? NaN), fmtN(p?.delta ?? NaN, 2)];
+            return [cc ? `${fmtN(cc.bid)} / ${fmtN(cc.ask)}` : "—", fmtPct(cc?.iv ?? NaN), (cc?.oi ?? 0).toLocaleString(), strike, fmtN(toF(k), 0), (p?.oi ?? 0).toLocaleString(), fmtPct(p?.iv ?? NaN), p ? `${fmtN(p.bid)} / ${fmtN(p.ask)}` : "—"];
+          })}
         />
         <Source>Expiry {e0} · strikes within ±2% of spot</Source>
       </>
