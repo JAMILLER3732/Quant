@@ -356,6 +356,7 @@ export function activityHref(a: Activity): string | null {
     case "entry": return `/vault/journal/${a.target_id}`;
     case "experiment": return `/vault/experiments/${a.target_id}`;
     case "dataset": return `/vault/datasets/${a.target_id}`;
+    case "library": return `/vault/methodology/${a.target_id}`;
     default: return null;
   }
 }

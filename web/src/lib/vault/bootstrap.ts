@@ -11,6 +11,7 @@ const TABLES = [
   "vault_members", "vault_invites", "vault_config", "vault_strategies", "vault_entries",
   "vault_datasets", "vault_experiments", "vault_comments", "vault_activity", "vault_api_keys", "vault_bars", "vault_records",
   "vault_morphe_log", "vault_morphe_days", "vault_morphe_state", "vault_terminal_feeds", "vault_terminal_items", "vault_terminal_messages",
+  "vault_library",
 ];
 
 let ready: Promise<void> | null = null;

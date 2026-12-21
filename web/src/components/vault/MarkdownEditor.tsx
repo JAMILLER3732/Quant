@@ -21,6 +21,7 @@ const TOOLS: { id: string; label: string; title: string }[] = [
   { id: "link", label: "↗", title: "link" },
   { id: "ref", label: "[[ ]]", title: "cross-reference: [[strategy:slug]] [[exp:12]] [[entry:7]] [[data:3]]" },
   { id: "time", label: "⏱\uFE0E", title: "timestamp" },
+  { id: "math", label: "∑", title: "formula: type it between the $$ signs, e.g. $$average win / average loss$$" },
 ];
 
 export default function MarkdownEditor({
@@ -31,6 +32,8 @@ export default function MarkdownEditor({
   minHeight: fullHeight = 320,
   filename = "notes.md",
   templates,
+  math = false,
+  Preview = Markdown,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -39,6 +42,9 @@ export default function MarkdownEditor({
   minHeight?: number;
   filename?: string;
   templates?: { label: string; body: string }[];
+  /** Offer the formula button; pass a Preview that renders $$…$$. */
+  math?: boolean;
+  Preview?: React.ComponentType<{ children: string }>;
 }) {
   const { prefs, lang } = useVault();
   // Side by side needs width: on a phone it opens on "write", with "preview" one tap away.
@@ -117,6 +123,7 @@ export default function MarkdownEditor({
       case "table": return insertLine("| metric | value |\n|---|---|\n|  |  |\n");
       case "link": return wrap("[", "](https://)", "label");
       case "ref": return wrap("[[", "]]", "exp:1");
+      case "math": return wrap("$$", "$$", "average win / average loss");
       case "time": return insertLine(`**${new Date().toISOString().slice(0, 16).replace("T", " ")}** — `);
     }
   };
@@ -141,7 +148,7 @@ export default function MarkdownEditor({
         </div>
         <div className="v-scrollrow flex max-w-full flex-wrap items-center gap-0.5">
           {mode !== "preview" &&
-            TOOLS.map((t) => (
+            TOOLS.filter((t) => math || t.id !== "math").map((t) => (
               <button key={t.id} type="button" title={t.title} aria-label={t.title} onClick={() => runTool(t.id)} className="v-tap shrink-0 rounded-v px-1.5 py-0.5 text-v-muted hover:bg-v-bg3 hover:text-v-fg">
                 {t.label}
               </button>
@@ -235,7 +242,7 @@ export default function MarkdownEditor({
         )}
         {mode !== "write" && (
           <div className={clsx("min-w-0 overflow-auto px-4 py-3", mode === "split" && "border-t border-v-border md:border-l md:border-t-0")} style={{ maxHeight: mode === "split" ? 640 : undefined }}>
-            <Markdown>{value}</Markdown>
+            <Preview>{value}</Preview>
           </div>
         )}
       </div>

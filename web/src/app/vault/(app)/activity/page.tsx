@@ -19,7 +19,7 @@ export default function ActivityPage() {
         title="git log --all --oneline"
         actions={
           <>
-            <div className="w-40"><Select value={type} onChange={setType} placeholder="type: *" options={["strategy", "entry", "experiment", "dataset", "member", "invite", "workspace"]} /></div>
+            <div className="w-40"><Select value={type} onChange={setType} placeholder="type: *" options={["strategy", "entry", "experiment", "dataset", "library", "member", "invite", "workspace"]} /></div>
             <div className="w-28"><Select value={limit} onChange={setLimit} options={["50", "200", "500"]} /></div>
           </>
         }

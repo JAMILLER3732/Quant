@@ -33,7 +33,7 @@ Site: ${O}/vault · This document: ${O}/api/vault/docs (plain Markdown) · Page:
 
 Pages: /vault/strategies, /vault/pipeline, /vault/experiments, /vault/journal, /vault/datasets, /vault/team, /vault/settings, /vault/docs.
 
-**Sharing:** everything except private journal entries is visible to the whole team. **Any member can read, query, backtest on and download any other member's datasets.** Only the dataset's creator or an admin can delete stored data.
+**Sharing:** everything except private journal entries and private library pages is visible to the whole team. **Any member can read, query, backtest on and download any other member's datasets.** Only the dataset's creator or an admin can delete stored data.
 
 ### Data kinds
 
@@ -97,7 +97,7 @@ Base: \`${O}/api/vault\`. JSON in and out unless noted. Auth: \`Authorization: B
 
 ### Research records — \`/r/{resource}\`
 
-\`resource\` is one of \`strategies\`, \`experiments\`, \`entries\` (journal), \`datasets\`.
+\`resource\` is one of \`strategies\`, \`experiments\`, \`entries\` (journal), \`datasets\`, \`library\` (methodology pages, study notes and formulas).
 
 | Method & path | Key? | Purpose |
 |---|---|---|
@@ -107,7 +107,7 @@ Base: \`${O}/api/vault\`. JSON in and out unless noted. Auth: \`Authorization: B
 | \`PATCH /r/{resource}/{id}\` | yes | Update only the fields sent. |
 | \`DELETE /r/{resource}/{id}\` | website only | Delete. |
 
-**Filters:** strategies \`stage, status, owner_id, tag, instrument, style\` · experiments \`strategy_id, dataset_id, verdict, run_type, sample, instrument, tag\` · entries \`kind, strategy_id, experiment_id, created_by, tag\` · datasets \`vendor, data_kind, symbol, tag\`.
+**Filters:** strategies \`stage, status, owner_id, tag, instrument, style\` · experiments \`strategy_id, dataset_id, verdict, run_type, sample, instrument, tag\` · entries \`kind, strategy_id, experiment_id, created_by, tag\` · datasets \`vendor, data_kind, symbol, tag\` · library \`section, topic, strategy_id, created_by, tag\`.
 
 **Fields**
 
@@ -115,6 +115,7 @@ Base: \`${O}/api/vault\`. JSON in and out unless noted. Auth: \`Authorization: B
 - **experiments:** \`title\`*, \`strategy_id\`, \`dataset_id\`, \`run_type\`, \`sample\`, \`status\`, \`verdict\`, \`code_ref\`, \`instrument\`, \`timeframe\`, \`period_start\`, \`period_end\` (YYYY-MM-DD), \`params\` (object), \`commission\`, \`slippage_ticks\`, \`contracts\`, \`initial_capital\`, \`metrics\` (object of numbers; keys as in section 7), \`trades\` (array of \`{pnl, t?, side?, sym?}\`), \`notes_md\`, \`tags\`, \`custom\`. *Through REST the metrics are stored as sent; the MCP tool \`upload_backtest\` computes them from the trades for you.*
 - **entries:** \`title\`*, \`kind\`, \`content_md\`, \`strategy_id\`, \`experiment_id\`, \`confidence\` (1–5), \`visibility\` (\`team\`\\|\`private\`), \`tags\`, \`custom\`, \`pinned\`.
 - **datasets:** \`name\`*, \`data_kind\`, \`vendor\`, \`symbols\`, \`bar_type\`, \`resolution\`, \`roll_method\`, \`adjustment\`, \`session\`, \`timezone\`, \`start_date\`, \`end_date\`, \`location\`, \`quality_notes\`, \`tags\`, \`custom\`. Lists also return \`stored_rows\` and \`experiment_count\`.
+- **library:** \`title\`*, \`section\` (\`methodology\`\\|\`note\`\\|\`math\`), \`topic\`, \`summary\`, \`formula\` (LaTeX, or plain typing such as \`mean(r) / stdev(r)\`), \`content_md\` (formulas between \`$$\` signs), \`strategy_id\`, \`visibility\` (\`team\`\\|\`private\`), \`tags\`, \`pinned\`.
 
 (* required)
 

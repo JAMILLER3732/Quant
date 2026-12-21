@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import ReactMarkdown from "react-markdown";
+import ReactMarkdown, { type Options } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import rehypeHighlight from "rehype-highlight";
 
-// Wiki-style cross references: [[strategy:slug]] [[exp:12]] [[entry:7]] [[data:3]]
+// Wiki-style cross references: [[strategy:slug]] [[exp:12]] [[entry:7]] [[data:3]] [[math:sharpe]]
 const ROUTES: Record<string, string> = {
   strategy: "/vault/strategies/",
   s: "/vault/strategies/",
@@ -15,6 +15,8 @@ const ROUTES: Record<string, string> = {
   note: "/vault/journal/",
   data: "/vault/datasets/",
   dataset: "/vault/datasets/",
+  math: "/vault/methodology/",
+  method: "/vault/methodology/",
 };
 
 // Code blocks and `code` come first in the pattern, so a [[ref]] inside them stays as typed.
@@ -28,13 +30,21 @@ export function expandRefs(md: string): string {
   });
 }
 
-export default function Markdown({ children, className }: { children: string; className?: string }) {
+export type MarkdownProps = {
+  children: string;
+  className?: string;
+  /** Extra plugins (MathMarkdown adds formulas without loading KaTeX on every page). */
+  remark?: Options["remarkPlugins"];
+  rehype?: Options["rehypePlugins"];
+};
+
+export default function Markdown({ children, className, remark, rehype }: MarkdownProps) {
   if (!children?.trim()) return <div className="text-xs text-v-cmt italic">{"/* empty */"}</div>;
   return (
     <div className={`v-md ${className ?? ""}`}>
       <ReactMarkdown
-        remarkPlugins={[remarkGfm]}
-        rehypePlugins={[[rehypeHighlight, { detect: true, ignoreMissing: true }]]}
+        remarkPlugins={[remarkGfm, ...(remark ?? [])]}
+        rehypePlugins={[...(rehype ?? []), [rehypeHighlight, { detect: true, ignoreMissing: true }]]}
         components={{
           a: ({ href, children }) =>
             href?.startsWith("/") ? (

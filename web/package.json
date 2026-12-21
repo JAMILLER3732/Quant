@@ -8,12 +8,13 @@
     "start": "next start",
     "lint": "eslint",
     "db:migrate": "node scripts/migrate.mjs",
-    "test:vault": "node --experimental-strip-types --no-warnings src/lib/vault/metrics.test.mjs && node --experimental-strip-types --no-warnings src/lib/vault/translate.test.mjs && node --experimental-strip-types --no-warnings src/lib/vault/barsparse.test.mjs && node --experimental-strip-types --no-warnings src/lib/terminal/quant.test.mjs && node --experimental-strip-types --no-warnings src/lib/terminal/script.test.mjs && node --experimental-strip-types --no-warnings src/lib/terminal/levels.test.mjs && node --experimental-strip-types --no-warnings src/lib/terminal/lseparse.test.mjs"
+    "test:vault": "node --experimental-strip-types --no-warnings src/lib/vault/metrics.test.mjs && node --experimental-strip-types --no-warnings src/lib/vault/translate.test.mjs && node --experimental-strip-types --no-warnings src/lib/vault/barsparse.test.mjs && node --experimental-strip-types --no-warnings src/lib/terminal/quant.test.mjs && node --experimental-strip-types --no-warnings src/lib/terminal/script.test.mjs && node --experimental-strip-types --no-warnings src/lib/terminal/levels.test.mjs && node --experimental-strip-types --no-warnings src/lib/terminal/lseparse.test.mjs && node --experimental-strip-types --no-warnings src/lib/vault/texify.test.mjs && node --experimental-strip-types --no-warnings src/lib/vault/library.test.mjs"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
     "clsx": "^2.1.1",
     "jose": "^6.2.8",
+    "katex": "^0.16.47",
     "next": "16.3.0",
     "plotly.js-dist-min": "^3.7.0",
     "postgres": "^3.4.9",
@@ -22,7 +23,9 @@
     "react-markdown": "^10.1.0",
     "react-plotly.js": "^4.1.0",
     "rehype-highlight": "^7.0.2",
-    "remark-gfm": "^4.0.1"
+    "rehype-katex": "^7.0.1",
+    "remark-gfm": "^4.0.1",
+    "remark-math": "^6.0.0"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",

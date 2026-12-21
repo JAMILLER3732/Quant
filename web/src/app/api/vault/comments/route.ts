@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { sql } from "@/lib/db/client";
 import { logActivity, requireMember } from "@/lib/vault/session";
 
-const TYPES = new Set(["strategy", "entry", "experiment", "dataset"]);
+const TYPES = new Set(["strategy", "entry", "experiment", "dataset", "library"]);
 
 export async function GET(req: NextRequest) {
   const { member, error } = await requireMember();

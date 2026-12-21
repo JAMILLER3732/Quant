@@ -53,6 +53,21 @@ export type Entry = Base & {
   experiment_title: string | null;
 };
 
+/** A page in the Methodology section: methodology, study note or formula. */
+export type LibraryItem = Omit<Base, "custom"> & {
+  title: string;
+  section: "methodology" | "note" | "math";
+  topic: string;
+  summary: string;
+  formula: string;
+  content_md: string;
+  strategy_id: number | null;
+  pinned: boolean;
+  visibility: "team" | "private";
+  strategy_name: string | null;
+  strategy_slug: string | null;
+};
+
 export type Experiment = Base & {
   title: string;
   strategy_id: number | null;

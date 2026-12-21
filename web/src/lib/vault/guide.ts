@@ -13,7 +13,13 @@ This is our private lab notebook for building futures trading algorithms. It loo
 4. **Write down what you learn → Journal.** Observations, hypotheses, post-mortems, decisions. Link them to the strategy or experiment. Mark private if it's just for you.
 5. **Share data → Datasets.** Register where market data comes from and upload it (bars, ticks, order book). Everyone on the team can use and download everyone's data.
 
-Link anything inside text with \`[[strategy:orb-30]]\`, \`[[exp:12]]\`, \`[[entry:7]]\` or \`[[data:3]]\`.
+Link anything inside text with \`[[strategy:orb-30]]\`, \`[[exp:12]]\`, \`[[entry:7]]\`, \`[[data:3]]\` or \`[[math:sharpe]]\`.
+
+## Methodology, notes and math
+
+**Methodology** in the menu has three tabs: how we test ideas, your own study notes, and formulas explained in plain words with worked examples. Press **+ new** to add your own page.
+
+Type formulas the way you would in a spreadsheet, such as \`win rate * average win\`, and the page draws them properly. Inside a note, put them between double dollar signs: \`$$average win / average loss$$\`. To change a built-in page, open it and choose **make my own copy**.
 
 ## Market data
 

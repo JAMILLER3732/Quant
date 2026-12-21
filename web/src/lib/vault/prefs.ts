@@ -49,6 +49,7 @@ export type Prefs = {
 export const DASHBOARD_WIDGETS: { id: string; label: string }[] = [
   { id: "motd", label: "Message of the day" },
   { id: "stats", label: "Workspace counters" },
+  { id: "library", label: "Methodology, notes & math" },
   { id: "pipeline", label: "Pipeline funnel" },
   { id: "leaderboard", label: "Experiment leaderboard" },
   { id: "recent-entries", label: "Recent journal entries" },

@@ -7,6 +7,7 @@ import clsx from "clsx";
 import { stageById } from "@/lib/vault/config";
 import { api, useDebounced, useFetch } from "@/lib/vault/client";
 import { caseName, fileName, LANGS } from "@/lib/vault/lang";
+import { REFERENCE } from "@/lib/vault/library";
 import { clock, globexStatus } from "@/lib/vault/market";
 import { THEMES } from "@/lib/vault/themes";
 import type { Strategy } from "@/lib/vault/types";
@@ -23,6 +24,7 @@ const NAV: NavItem[] = [
   { href: "/vault/pipeline", icon: "▦", label: "Pipeline", file: "pipeline.kanban", key: "p" },
   { href: "/vault/strategies", icon: "λ", label: "Strategies", file: "strategies/", key: "s" },
   { href: "/vault/journal", icon: "✎", label: "Journal", file: "journal/", key: "j" },
+  { href: "/vault/methodology", icon: "ƒ", label: "Methodology", file: "methodology/", key: "f" },
   { href: "/vault/terminal", icon: "▤", label: "Terminal", file: "terminal.app", key: "x" },
   { href: "/vault/experiments", icon: "⚗", label: "Experiments", file: "experiments/", key: "e" },
   { href: "/vault/datasets", icon: "⛁", label: "Datasets", file: "datasets/", key: "a" },
@@ -138,7 +140,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
       }
       if (seq.current === "n") {
         seq.current = "";
-        const map: Record<string, string> = { s: "/vault/strategies/new", j: "/vault/journal/new", e: "/vault/experiments/new", a: "/vault/datasets/new" };
+        const map: Record<string, string> = { s: "/vault/strategies/new", j: "/vault/journal/new", e: "/vault/experiments/new", a: "/vault/datasets/new", f: "/vault/methodology/new" };
         if (map[e.key]) router.push(map[e.key]);
         return;
       }
@@ -312,6 +314,8 @@ export default function Shell({ children }: { children: React.ReactNode }) {
 /* ---------------- session layout ---------------- */
 // Primary sections: the pill bar on desktop and the bottom tab bar on phones.
 const PRIMARY = ["/vault", "/vault/pipeline", "/vault/terminal", "/vault/journal"];
+// The desktop pill bar has room for one more; phones reach it from Home and More.
+const PILLS = [...PRIMARY, "/vault/methodology"];
 
 function GlobexPill() {
   const [now, setNow] = useState<Date | null>(null);
@@ -355,7 +359,9 @@ function SessionChrome({
     setMorePath(pathname);
     setMore(false);
   }
-  const primary = PRIMARY.map((h) => navItems.find((n) => n.href === h)).filter((n): n is NavItem => !!n);
+  const pick = (hrefs: string[]) => hrefs.map((h) => navItems.find((n) => n.href === h)).filter((n): n is NavItem => !!n);
+  const primary = pick(PRIMARY);
+  const pills = pick(PILLS);
   const short = (n: NavItem) => (n.href === "/vault" ? "Home" : n.label);
   const onPrimary = primary.some((n) => active(n.href));
 
@@ -394,7 +400,7 @@ function SessionChrome({
             </Link>
             <GlobexPill />
             <nav className="vs-seg vs-top-seg" aria-label="Sections">
-              {primary.map((n) => (
+              {pills.map((n) => (
                 <Link key={n.href} href={n.href} className={clsx(active(n.href) && "on")}>
                   {short(n)}
                 </Link>
@@ -543,6 +549,7 @@ function Explorer() {
         ) : null;
       })()}
       <TreeRow pathname={pathname} depth={0} icon="✎" label="journal/" href="/vault/journal" />
+      <TreeRow pathname={pathname} depth={0} icon="ƒ" label="methodology/" href="/vault/methodology" />
       <TreeRow pathname={pathname} depth={0} icon="⚗" label="experiments/" href="/vault/experiments" />
       <TreeRow pathname={pathname} depth={0} icon="⛁" label="datasets/" href="/vault/datasets" />
       <TreeRow pathname={pathname} depth={0} icon="∑" label="instruments.yaml" href="/vault/instruments" />
@@ -637,6 +644,7 @@ function Palette({ seed, onClose }: { seed: string; onClose: () => void }) {
       ...NAV.filter((n) => canSee(n, isAdmin, isOwner)).map((n) => ({ id: `nav:${n.href}`, label: `Go to ${n.label}`, hint: `g ${n.key}`, run: go(n.href) })),
       { id: "new:strategy", label: "New strategy", hint: "n s", run: go("/vault/strategies/new") },
       { id: "new:entry", label: "New journal entry", hint: "n j", run: go("/vault/journal/new") },
+      { id: "new:library", label: "New note or formula", hint: "n f", run: go("/vault/methodology/new") },
       { id: "new:experiment", label: "Log experiment / backtest", hint: "n e", run: go("/vault/experiments/new") },
       { id: "new:dataset", label: "Register dataset", hint: "n a", run: go("/vault/datasets/new") },
       { id: "cmp", label: "Compare experiments", run: go("/vault/experiments?compare=1") },
@@ -656,6 +664,7 @@ function Palette({ seed, onClose }: { seed: string; onClose: () => void }) {
       { id: "font:+", label: "font size: increase", run: () => setPrefs({ fontSize: Math.min(20, prefs.fontSize + 1) }) },
       { id: "font:-", label: "font size: decrease", run: () => setPrefs({ fontSize: Math.max(10, prefs.fontSize - 1) }) },
       { id: "export", label: "Export vault as JSON", run: () => { window.location.assign(new URL("/api/vault/export", window.location.origin).href); onClose(); } },
+      ...REFERENCE.map((c) => ({ id: `ref:${c.slug}`, label: c.title, hint: c.section === "math" ? "formula" : "methodology", run: go(`/vault/methodology/${c.slug}`) })),
     ],
     [go, isAdmin, isOwner, prefs, setPrefs, onClose]
   );
@@ -668,8 +677,9 @@ function Palette({ seed, onClose }: { seed: string; onClose: () => void }) {
     entry: (r) => `/vault/journal/${r.id}`,
     experiment: (r) => `/vault/experiments/${r.id}`,
     dataset: (r) => `/vault/datasets/${r.id}`,
+    library: (r) => `/vault/methodology/${r.id}`,
   };
-  const ICON: Record<string, string> = { strategy: "λ", entry: "✎", experiment: "⚗", dataset: "⛁" };
+  const ICON: Record<string, string> = { strategy: "λ", entry: "✎", experiment: "⚗", dataset: "⛁", library: "ƒ" };
   const items: Cmd[] = [
     ...(isCmd || !dq.trim() ? [] : results.map((r) => ({ id: `${r.type}:${r.id}`, label: `${txt(ICON[r.type])} ${r.title}`, hint: `${r.type}${r.sub ? ` · ${r.sub}` : ""}`, run: go(HREF[r.type](r)) }))),
     ...cmdMatches,
@@ -717,8 +727,8 @@ function Help({ onClose }: { onClose: () => void }) {
     ["⌘K / Ctrl+K  or  /", "command palette & search"],
     ["⌘⇧P", "commands only (themes, toggles…)"],
     ["⌘B", "toggle explorer sidebar"],
-    ["g d / p / s / j / x / e / a / i / l / t / , / h", "go to dashboard / pipeline / strategies / journal / terminal / experiments / datasets / instruments / log / team / settings / docs"],
-    ["n s / n j / n e / n a", "new strategy / entry / experiment / dataset"],
+    ["g d / p / s / j / f / x / e / a / i / l / t / , / h", "go to dashboard / pipeline / strategies / journal / methodology / terminal / experiments / datasets / instruments / log / team / settings / docs"],
+    ["n s / n j / n f / n e / n a", "new strategy / entry / note or formula / experiment / dataset"],
     ["⌘S (in editors)", "save"],
     ["j / k", "move between rows (enable Vim nav in settings)"],
     ["?", "this help"],
