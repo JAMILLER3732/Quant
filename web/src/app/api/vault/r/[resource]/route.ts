@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { ensureSchema } from "@/lib/vault/bootstrap";
 import { createRecord, isResource, listRecords, RESOURCES, ValidationError } from "@/lib/vault/resources";
 import { errMsg, logActivity, requireMember, viaSuffix } from "@/lib/vault/session";
 
@@ -16,6 +17,7 @@ export async function GET(req: NextRequest, { params }: Ctx) {
     if (v) filters[k] = v;
   }
   try {
+    if (resource === "library") await ensureSchema(); // table added after the first release
     const items = await listRecords(resource, member.id, {
       q: sp.get("q") ?? undefined,
       filters,
@@ -40,10 +42,11 @@ export async function POST(req: NextRequest, { params }: Ctx) {
   const body = await req.json().catch(() => null);
   if (!body || typeof body !== "object") return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
   try {
+    if (resource === "library") await ensureSchema();
     const item = await createRecord(resource, member.id, body);
     const def = RESOURCES[resource];
     const title = item ? String(item[def.titleCol]) : "";
-    if (!(resource === "entries" && item?.visibility === "private"))
+    if (!(RESOURCES[resource].privateEntries && item?.visibility === "private"))
       await logActivity(member.id, "create", def.targetType, item?.id ?? null, `created ${def.targetType} “${title}”${viaSuffix(member)}`);
     return NextResponse.json({ item }, { status: 201 });
   } catch (e) {

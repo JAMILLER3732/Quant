@@ -310,3 +310,23 @@ CREATE TABLE IF NOT EXISTS vault_terminal_messages (
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS idx_vault_terminal_messages_channel ON vault_terminal_messages (channel, id);
+
+-- Methodology section: the desk's own methodology pages, study notes and
+-- formulas. The built-in reference cards are in code (lib/vault/library.ts).
+CREATE TABLE IF NOT EXISTS vault_library (
+  id          SERIAL PRIMARY KEY,
+  title       TEXT NOT NULL,
+  section     TEXT NOT NULL DEFAULT 'note' CHECK (section IN ('methodology', 'note', 'math')),
+  topic       TEXT NOT NULL DEFAULT '',
+  summary     TEXT NOT NULL DEFAULT '',
+  formula     TEXT NOT NULL DEFAULT '',
+  content_md  TEXT NOT NULL DEFAULT '',
+  strategy_id INTEGER REFERENCES vault_strategies(id) ON DELETE SET NULL,
+  tags        TEXT[] NOT NULL DEFAULT '{}',
+  pinned      BOOLEAN NOT NULL DEFAULT false,
+  visibility  TEXT NOT NULL DEFAULT 'team' CHECK (visibility IN ('team', 'private')),
+  created_by  INTEGER REFERENCES vault_members(id) ON DELETE SET NULL,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_vault_library_section ON vault_library (section, updated_at DESC);

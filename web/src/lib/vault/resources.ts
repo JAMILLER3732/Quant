@@ -1,10 +1,13 @@
-// Generic, declarative CRUD over the four research record types. All SQL
+// Generic, declarative CRUD over the research record types. All SQL
 // identifiers come from the constant definitions below — user input only
 // ever reaches the database as bound parameters.
 import { sql } from "@/lib/db/client";
 import type { ResourceKey } from "./config";
 
 type FieldType = "text" | "int" | "num" | "bool" | "date" | "tags" | "json" | "jsonarr";
+
+/** Everything served by /api/vault/r/*: the records with custom fields, plus library pages. */
+export type RecordKey = ResourceKey | "library";
 
 type ResourceDef = {
   table: string;
@@ -24,7 +27,7 @@ const AUTHOR = `(SELECT COALESCE(NULLIF(m.display_name, ''), m.username) FROM va
 const COMMENTS = (type: string) =>
   `(SELECT count(*)::int FROM vault_comments c WHERE c.target_type = '${type}' AND c.target_id = t.id) AS comment_count`;
 
-export const RESOURCES: Record<ResourceKey, ResourceDef> = {
+export const RESOURCES: Record<RecordKey, ResourceDef> = {
   strategies: {
     table: "vault_strategies",
     targetType: "strategy",
@@ -128,9 +131,32 @@ export const RESOURCES: Record<ResourceKey, ResourceDef> = {
       tag: { col: "tags", type: "any" },
     },
   },
+  library: {
+    table: "vault_library",
+    targetType: "library",
+    titleCol: "title",
+    fields: {
+      title: "text", section: "text", topic: "text", summary: "text", formula: "text", content_md: "text",
+      strategy_id: "int", tags: "tags", pinned: "bool", visibility: "text",
+    },
+    required: ["title"],
+    search: ["title", "topic", "summary", "formula", "content_md"],
+    extras: `${AUTHOR},
+      (SELECT s.name FROM vault_strategies s WHERE s.id = t.strategy_id) AS strategy_name,
+      (SELECT s.slug FROM vault_strategies s WHERE s.id = t.strategy_id) AS strategy_slug,
+      ${COMMENTS("library")}`,
+    filters: {
+      section: { col: "section", type: "eq" },
+      topic: { col: "topic", type: "eq" },
+      strategy_id: { col: "strategy_id", type: "int" },
+      created_by: { col: "created_by", type: "int" },
+      tag: { col: "tags", type: "any" },
+    },
+    privateEntries: true,
+  },
 };
 
-export function isResource(k: string): k is ResourceKey {
+export function isResource(k: string): k is RecordKey {
   return Object.prototype.hasOwnProperty.call(RESOURCES, k);
 }
 
@@ -191,7 +217,7 @@ function clean(type: FieldType, v: unknown, key: string): unknown {
 }
 
 /** Keep only known fields of the body, coerced to their column types. */
-export function sanitize(res: ResourceKey, body: Record<string, unknown>, partial: boolean): Record<string, unknown> {
+export function sanitize(res: RecordKey, body: Record<string, unknown>, partial: boolean): Record<string, unknown> {
   const def = RESOURCES[res];
   const out: Record<string, unknown> = {};
   for (const [k, type] of Object.entries(def.fields)) {
@@ -206,10 +232,14 @@ export function sanitize(res: ResourceKey, body: Record<string, unknown>, partia
       if (r in out && String(out[r]).trim() === "") throw new ValidationError(`${r} cannot be empty.`);
     }
   }
+  if (res === "library") {
+    if ("section" in out && !["methodology", "note", "math"].includes(String(out.section))) throw new ValidationError("section must be methodology, note or math.");
+    if ("visibility" in out && !["team", "private"].includes(String(out.visibility))) throw new ValidationError("visibility must be team or private.");
+  }
   return out;
 }
 
-function selectCols(res: ResourceKey, includeHeavy: boolean): string {
+function selectCols(res: RecordKey, includeHeavy: boolean): string {
   const def = RESOURCES[res];
   const cols = ["id", ...Object.keys(def.fields), "created_by", "created_at", "updated_at"]
     .filter((c) => includeHeavy || !def.heavy?.includes(c))
@@ -228,7 +258,7 @@ export type ListOptions = {
   ids?: number[];
 };
 
-export async function listRecords(res: ResourceKey, me: number, opts: ListOptions = {}) {
+export async function listRecords(res: RecordKey, me: number, opts: ListOptions = {}) {
   const def = RESOURCES[res];
   const params: unknown[] = [];
   const where: string[] = [];
@@ -271,7 +301,7 @@ export async function listRecords(res: ResourceKey, me: number, opts: ListOption
   return sql().unsafe(query, params as never[]);
 }
 
-export async function getRecord(res: ResourceKey, me: number, idOrSlug: string) {
+export async function getRecord(res: RecordKey, me: number, idOrSlug: string) {
   const def = RESOURCES[res];
   const isId = /^\d+$/.test(idOrSlug);
   if (!isId && res !== "strategies") return null;
@@ -300,7 +330,7 @@ export function slugifyName(s: string): string {
   return s.toLowerCase().normalize("NFKD").replace(/[^\w\s-]/g, "").trim().replace(/[\s_]+/g, "-").replace(/-+/g, "-").slice(0, 80);
 }
 
-export async function createRecord(res: ResourceKey, me: number, body: Record<string, unknown>) {
+export async function createRecord(res: RecordKey, me: number, body: Record<string, unknown>) {
   const def = RESOURCES[res];
   const data = sanitize(res, body, false);
   if (res === "strategies") data.slug = await uniqueSlug(slugifyName(String(data.slug || data.name)));
@@ -315,7 +345,7 @@ export async function createRecord(res: ResourceKey, me: number, body: Record<st
   return getRecord(res, me, String(rows[0].id));
 }
 
-export async function updateRecord(res: ResourceKey, me: number, id: number, body: Record<string, unknown>) {
+export async function updateRecord(res: RecordKey, me: number, id: number, body: Record<string, unknown>) {
   const def = RESOURCES[res];
   const data = sanitize(res, body, true);
   if (res === "strategies" && "slug" in data) data.slug = await uniqueSlug(slugifyName(String(data.slug)), id);
@@ -329,13 +359,13 @@ export async function updateRecord(res: ResourceKey, me: number, id: number, bod
   return getRecord(res, me, String(id));
 }
 
-export async function deleteRecord(res: ResourceKey, id: number) {
+export async function deleteRecord(res: RecordKey, id: number) {
   const def = RESOURCES[res];
   await sql().unsafe(`DELETE FROM ${def.table} WHERE id = $1`, [id]);
   await sql()`DELETE FROM vault_comments WHERE target_type = ${def.targetType} AND target_id = ${id}`;
 }
 
-export async function recordOwner(res: ResourceKey, id: number): Promise<{ created_by: number | null; title: string; visibility?: string } | null> {
+export async function recordOwner(res: RecordKey, id: number): Promise<{ created_by: number | null; title: string; visibility?: string } | null> {
   const def = RESOURCES[res];
   const vis = def.privateEntries ? ", visibility" : "";
   const rows = await sql().unsafe(`SELECT created_by, ${def.titleCol} AS title${vis} FROM ${def.table} WHERE id = $1`, [id]);

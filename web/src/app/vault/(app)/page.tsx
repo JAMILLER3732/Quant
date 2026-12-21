@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useState } from "react";
 import { kindById, stageById, verdictById } from "@/lib/vault/config";
 import { useFetch, useTabTitle } from "@/lib/vault/client";
-import type { Activity, Entry, Experiment, Strategy } from "@/lib/vault/types";
+import { REFERENCE, SECTIONS } from "@/lib/vault/library";
+import type { Activity, Entry, Experiment, LibraryItem, Strategy } from "@/lib/vault/types";
 import { useVault } from "@/components/vault/VaultContext";
 import { Bars } from "@/components/vault/Charts";
 import Markdown from "@/components/vault/Markdown";
@@ -26,6 +27,7 @@ export default function Dashboard() {
   const entries = useFetch<{ items: Entry[] }>("r/entries?limit=8");
   const exps = useFetch<{ items: Experiment[] }>("r/experiments?limit=500");
   const strategies = useFetch<{ items: Strategy[] }>("r/strategies?limit=500");
+  const library = useFetch<{ items: LibraryItem[] }>("r/library?limit=1000");
   const [lbMetric, setLbMetric] = useState("sharpe");
 
   const hour = new Date().getHours();
@@ -48,6 +50,25 @@ export default function Dashboard() {
         <Stat label="comments" value={c?.comments ?? "…"} />
         <Stat label="members" value={c?.members ?? "…"} tone="accent" />
       </div>
+    ),
+    library: (
+      <Panel key="library" title="methodology, notes & math" actions={<Link href="/vault/methodology" className="text-v-accent hover:underline">open →</Link>}>
+        <div className="grid gap-2.5 sm:grid-cols-3">
+          {SECTIONS.map((s) => {
+            const own = library.data?.items.filter((x) => x.section === s.id).length ?? 0;
+            const total = own + REFERENCE.filter((c) => c.section === s.id).length;
+            return (
+              <Link key={s.id} href={`/vault/methodology?tab=${s.id}`} className="vs-tile hover:border-v-accent">
+                <span className="w-5 text-center text-lg text-v-accent">{s.icon}</span>
+                <span className="min-w-0">
+                  <b className="block text-sm">{s.tab} <span className="font-normal text-v-cmt">{library.data ? total : ""}</span></b>
+                  <span className="text-xs text-v-muted">{s.blurb}</span>
+                </span>
+              </Link>
+            );
+          })}
+        </div>
+      </Panel>
     ),
     pipeline: (
       <Panel key="pipeline" title="pipeline funnel" actions={<Link href="/vault/pipeline" className="text-v-accent hover:underline">open board →</Link>}>
@@ -177,7 +198,7 @@ export default function Dashboard() {
   };
 
   const active = prefs.dashboardWidgets.filter((w) => w.visible && widgets[w.id]);
-  const full = new Set(["motd", "stats", "activity"]);
+  const full = new Set(["motd", "stats", "library", "activity"]);
 
   return (
     <div className="space-y-5">
@@ -212,7 +233,7 @@ export default function Dashboard() {
           ]}
         />
       </Panel>
-      <div className="grid gap-v lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-v lg:grid-cols-2">
         {active.map((w) => (
           <div key={w.id} className={full.has(w.id) ? "lg:col-span-2" : undefined}>
             {widgets[w.id]}
